@@ -44,7 +44,8 @@ Each `fx/modules/factory/contrib/<path>` mirrors `factory/contrib/<path>` and wr
 | `hashicorp/memdb/v1` | `Module` | `*memdb.MemDB` | `*memdb.DBSchema` |
 | `jackc/pgx/v5` | `Module` | `*sql.DB` | — |
 | `jlaffaye/ftp/v0` | `Module` | `*ftp.ServerConn` | — |
-| `k8s.io/client-go/v0` | `Module` | `*kubernetes.Clientset` | — |
+| `k8s.io/client-go/v0` | `Module` | `*rest.Config`, `*kubernetes.Clientset`, `dynamic.Interface`; `NewResourceCache(lc, dyn, gvr, ns)` | — |
+| `k8s.io/client-go/v0/leaderelection` | `Module` | `*leaderelection.Elector` | — |
 | `labstack/echo/v4` | `Module` | `*echo.Server`, `*echo.Echo` | — |
 | `lovoo/goka/v1` | `Module` | goka emitter | — |
 | `mittwald/vaultgo/v0` | `Module` | `*vault.Client` | — |

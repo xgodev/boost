@@ -6,10 +6,12 @@ import (
 	"github.com/xgodev/boost/wrapper/log"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
-	"k8s.io/client-go/tools/clientcmd"
 )
 
 // NewClientset returns a new kubernetes client set with default options.
+//
+// Deprecated: errors end as a log line and a nil client. Use NewConfig and
+// NewClientsetForConfig, which return the error.
 func NewClientset(ctx context.Context) *kubernetes.Clientset {
 
 	logger := log.FromContext(ctx)
@@ -23,6 +25,9 @@ func NewClientset(ctx context.Context) *kubernetes.Clientset {
 }
 
 // NewClientsetWithConfigPath returns a new kubernetes client set with options from config path.
+//
+// Deprecated: a client build error ends as a log line and a nil client. Use
+// NewConfigWithConfigPath and NewClientsetForConfig, which return the error.
 func NewClientsetWithConfigPath(ctx context.Context, path string) (*kubernetes.Clientset, error) {
 	options, err := NewOptionsWithPath(path)
 	if err != nil {
@@ -32,32 +37,19 @@ func NewClientsetWithConfigPath(ctx context.Context, path string) (*kubernetes.C
 }
 
 // NewClientsetWithOptions returns a new kubernetes client set with options.
+//
+// Deprecated: errors end as a log line and a nil client. Use
+// NewConfigWithOptions and NewClientsetForConfig, which return the error.
 func NewClientsetWithOptions(ctx context.Context, options *Options) *kubernetes.Clientset {
+	logger := log.FromContext(ctx)
 
-	logger := log.FromContext(ctx).
-		WithField("kubeConfigContext", options.KubeConfigContext).
-		WithField("kubeConfigPath", options.KubeConfigPath)
-
-	logger.Tracef("creating k8s client")
-
-	var err error
-	var config *rest.Config
-
-	switch options.Type {
-	case "INCLUSTER":
-		config, err = rest.InClusterConfig()
-	default:
-		config, err = fromKubeConfig(options.KubeConfigContext, options.KubeConfigPath)
-	}
-
+	cfg, err := NewConfigWithOptions(ctx, options)
 	if err != nil {
 		logger.Error(err.Error())
 		return nil
 	}
 
-	var client *kubernetes.Clientset
-
-	client, err = kubernetes.NewForConfig(config)
+	client, err := NewClientsetForConfig(cfg)
 	if err != nil {
 		logger.Error(err.Error())
 		return nil
@@ -66,10 +58,7 @@ func NewClientsetWithOptions(ctx context.Context, options *Options) *kubernetes.
 	return client
 }
 
-func fromKubeConfig(context string, path string) (*rest.Config, error) {
-	return clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
-		&clientcmd.ClientConfigLoadingRules{ExplicitPath: path},
-		&clientcmd.ConfigOverrides{
-			CurrentContext: context,
-		}).ClientConfig()
+// NewClientsetForConfig returns a kubernetes client set for an existing *rest.Config.
+func NewClientsetForConfig(cfg *rest.Config) (*kubernetes.Clientset, error) {
+	return kubernetes.NewForConfig(cfg)
 }

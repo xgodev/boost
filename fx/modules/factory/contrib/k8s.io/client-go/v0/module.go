@@ -10,7 +10,9 @@ import (
 
 var once sync.Once
 
-// Module fx module for kubernetes clientset.
+// Module fx module for kubernetes. It provides the cluster's *rest.Config,
+// the typed *kubernetes.Clientset and the dynamic.Interface, all built from
+// the same config; a build error fails the app start.
 func Module() fx.Option {
 	options := fx.Options()
 
@@ -18,7 +20,9 @@ func Module() fx.Option {
 		options = fx.Options(
 			contextfx.Module(),
 			fx.Provide(
-				k.NewClientset,
+				k.NewConfig,
+				k.NewClientsetForConfig,
+				k.NewDynamicClientForConfig,
 			),
 		)
 	})
