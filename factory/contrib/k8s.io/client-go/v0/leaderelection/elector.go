@@ -9,6 +9,7 @@ import (
 	"github.com/xgodev/boost/model/errors"
 	"github.com/xgodev/boost/wrapper/log"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/kubernetes"
 	le "k8s.io/client-go/tools/leaderelection"
 	"k8s.io/client-go/tools/leaderelection/resourcelock"
@@ -63,6 +64,14 @@ func newElector(client kubernetes.Interface, o *Options, id, nsFile string) (*El
 	}
 	if opts.Namespace == "" || opts.Name == "" {
 		return nil, errors.NotValidf("lease namespace and name are required")
+	}
+	if msgs := validation.IsDNS1123Subdomain(opts.Name); len(msgs) > 0 {
+		return nil, errors.NotValidf("lease name %q (%s%s, empty uses boost.applicationName): %s",
+			opts.Name, root, name, strings.Join(msgs, "; "))
+	}
+	if msgs := validation.IsDNS1123Label(opts.Namespace); len(msgs) > 0 {
+		return nil, errors.NotValidf("lease namespace %q (%s%s): %s",
+			opts.Namespace, root, namespace, strings.Join(msgs, "; "))
 	}
 	return &Elector{options: &opts, lock: &resourcelock.LeaseLock{
 		LeaseMeta:  metav1.ObjectMeta{Namespace: opts.Namespace, Name: opts.Name},

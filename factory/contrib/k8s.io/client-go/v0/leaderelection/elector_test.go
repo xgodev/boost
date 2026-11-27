@@ -136,6 +136,23 @@ func TestNewElectorOptions(t *testing.T) {
 		require.Error(t, err)
 	})
 
+	t.Run("a name that is not a valid Lease name is an error", func(t *testing.T) {
+		o := fastOptions()
+		o.Name = "boost_application" // boost.applicationName's default
+		_, err := newElector(cs, o, "a", "")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "boost_application")
+		assert.Contains(t, err.Error(), "boost.factory.k8s.leaderelection.name")
+	})
+
+	t.Run("a namespace that is not valid is an error", func(t *testing.T) {
+		o := fastOptions()
+		o.Namespace = "Bad_NS"
+		_, err := newElector(cs, o, "a", "")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "Bad_NS")
+	})
+
 	t.Run("NewElectorWithOptions uses the hostname as identity", func(t *testing.T) {
 		host, err := os.Hostname()
 		require.NoError(t, err)

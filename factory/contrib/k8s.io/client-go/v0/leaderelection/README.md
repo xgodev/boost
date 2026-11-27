@@ -29,7 +29,8 @@ releases the Lease when it returns. It returns:
 | `ctx` ends (before or while leading) | `nil`; work that has not started never starts |
 | the leadership is lost while `ctx` is alive | an `Internal` error (`leadership of lease ns/name lost`) |
 
-The replica's identity is its hostname (the pod name). The service account
+`NewElector*` fails with a `NotValid` error when the Lease name or
+namespace is not a valid Kubernetes name. The replica's identity is its hostname (the pod name). The service account
 needs `get`, `create` and `update` on `leases` in the Lease namespace.
 
 ## Configuration
@@ -41,7 +42,7 @@ another root.
 | Key | Default | Description |
 |---|---|---|
 | `.namespace` | `""` | namespace of the Lease; empty reads the pod's namespace from the service account (outside a pod it is an error) |
-| `.name` | `""` | name of the Lease; empty uses `boost.applicationName` |
+| `.name` | `""` | name of the Lease, a DNS-1123 subdomain (lowercase, digits, `-`, `.`); empty uses `boost.applicationName`, whose default `boost_application` is not valid, so set one of the two |
 | `.leaseDuration` | `15s` | how long non-leaders wait before taking a Lease that was not renewed; the Lease stores whole seconds (env `..._LEASE__DURATION`) |
 | `.renewDeadline` | `10s` | how long the leader keeps retrying the renewal before giving up (env `..._RENEW__DEADLINE`) |
 | `.retryPeriod` | `2s` | interval between attempts to take or renew the Lease (env `..._RETRY__PERIOD`) |
