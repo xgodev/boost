@@ -31,6 +31,28 @@ srv.Serve(ctx) // HTTP: blocks until Shutdown
 
 Full example: [`examples/greet`](examples/greet).
 
+## One server, several routes
+
+`Handler()` records the URL path of each HTTP request, and a tool reads it
+with `server.RequestPath(req)`. Mount the handler under a prefix and one
+server serves `/mcp/<plugin>`, each tool knowing which route was called:
+
+```go
+e.Any("/mcp/:plugin", echo.WrapHandler(srv.Handler()))
+
+mcp.AddTool(srv.Instance(), &mcp.Tool{Name: "ask"},
+    func(ctx context.Context, req *mcp.CallToolRequest, in askIn) (*mcp.CallToolResult, askOut, error) {
+        plugin := path.Base(server.RequestPath(req)) // "/mcp/sales" -> "sales"
+        ...
+    })
+```
+
+The go-sdk runs a tool on the session's context, not the request's, and
+hands it only the request headers (`req.Extra.Header`); so the path travels
+in the `X-Boost-Mcp-Request-Path` header, which `Handler()` always
+overwrites (a value sent by the client never reaches the tool).
+`RequestPath` is empty over STDIO.
+
 ## Configuration
 
 Root `boost.factory.mcp.server` (env `BOOST_FACTORY_MCP_SERVER_*`).

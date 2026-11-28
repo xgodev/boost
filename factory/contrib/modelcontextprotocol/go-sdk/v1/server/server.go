@@ -83,16 +83,17 @@ func (s *Server) Options() *Options {
 }
 
 // Handler returns the streamable HTTP handler, to mount the server on an
-// existing HTTP server (echo, net/http) instead of its own port.
+// existing HTTP server (echo, net/http) instead of its own port. A tool reads
+// the path the request came in on with RequestPath.
 func (s *Server) Handler() http.Handler {
-	return mcp.NewStreamableHTTPHandler(
+	return withRequestPath(mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return s.instance },
 		&mcp.StreamableHTTPOptions{
 			Stateless:      s.options.Stateless,
 			JSONResponse:   s.options.JSONResponse,
 			SessionTimeout: s.options.SessionTimeout,
 		},
-	)
+	))
 }
 
 // Serve blocks serving the configured transport until Shutdown or a serve error.

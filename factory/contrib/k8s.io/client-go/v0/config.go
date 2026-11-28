@@ -16,7 +16,7 @@ func init() {
 }
 
 func ConfigAdd(path string) {
-	config.Add(path+tp, "KUBECONFIG", "defines client type KUBECONFIG/INCLUSTER")
+	config.Add(path+tp, TypeKubeConfig, "defines client type KUBECONFIG/INCLUSTER")
 	config.Add(path+kubeConfigPath, "~/.kube/config", "defines kubeconfig request")
 	config.Add(path+kubeConfigContext, "", "defines kubeconfig context")
 }
