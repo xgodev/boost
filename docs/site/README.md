@@ -77,7 +77,7 @@ One page that sells what boost does well, using real code and real numbers:
 
 ## Design system
 
-Generated with the `ux-ui` skill from `claude-plugin@xgodev`
+Generated with the `ux-ui` skill from `ux-ui@xgodev`
 (`--design-system` for a Go framework developer site).
 
 | Token | Value |
@@ -105,7 +105,7 @@ path (`// github.com/xgodev/boost/factory`, …).
 | `#builder` | From annotation to binary in two commands. | Annotate → `go generate ./...` → `go run ./cmd/api`, generated file tree |
 | `#compat` | Upgrade boost. Keep your code. | Public API as a contract, SDK majors side by side (mongo-driver v1/v2), comparative quality gate, `go.mod` diff, release timeline |
 | `#integrations` | There's a factory for that. | Logo wall of 23 libraries plus a `+18` tile; the other 18 by name; the full 41 by group with version paths in `<details id="all-libs">` (the `+18` tile opens it); why a factory: config keys, built-in plumbing, plugins; MongoDB by hand vs `mongo.NewConn` with plugins and env keys (#101) |
-| `#agents` | — | `claude-plugin@xgodev` install, the 5 Iron Laws |
+| `#agents` | — | `dev@xgodev` install, the 5 Iron Laws |
 | final CTA | Start with one line. | `go get` |
 
 ## Hero example
@@ -113,7 +113,7 @@ path (`// github.com/xgodev/boost/factory`, …).
 The hero window is a small but complete app, [`example/shop`](example/shop)
 (`github.com/acme/shop`): `POST /stock/:sku/reserve` reserves one unit and answers
 409 when the item is sold out. It follows the xgodev layout from
-`claude-plugin@xgodev` (`skills/dev/golang`):
+`dev@xgodev` (`plugins/dev/skills/dev/golang`):
 
 | Layer | Path | Annotation |
 |---|---|---|

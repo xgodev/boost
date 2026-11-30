@@ -1078,13 +1078,13 @@ Same shape for every factory: `New…(ctx, plugins...)` and keys under
 
 ## Coding agents that follow the rules.
 
-The [`claude-plugin@xgodev`](https://github.com/xgodev/claude-plugin) plugin
+The [`dev@xgodev`](https://github.com/xgodev/marketplace) plugin
 teaches Claude Code boost's Iron Laws and the project layout, and runs the
 comparative quality gate before every push.
 
 ```
-/plugin marketplace add xgodev/claude-plugin
-/plugin install claude-plugin@xgodev
+/plugin marketplace add xgodev/marketplace
+/plugin install dev@xgodev
 ```
 
 1. **`boost.Start()` first.** Config and log exist only after it.
