@@ -15,10 +15,10 @@ The builder already generates the inject modules, the doors and the `main` of
 every app. The goal is that a service written on boost has **no boilerplate
 left by hand**: the application writes handlers, services, datastores and
 annotations; everything that repeats between services is generated. The
-`claude-plugin` Go skill (`skills/dev/golang/`) changes with it, so the layout
+`dev@xgodev` Go skill (`plugins/dev/skills/dev/golang/`) changes with it, so the layout
 it teaches stops asking for hand-written wiring.
 
-## Boilerplate the claude-plugin layout asks for today
+## Boilerplate the dev@xgodev layout asks for today
 
 1. **Middleware around a call** (`extra/middleware`: log, cache, hystrix,
    datadog, prometheus, fallback). Today each method builds the wrapper and
@@ -32,7 +32,7 @@ it teaches stops asking for hand-written wiring.
 3. **`config.go`**: `config.Add(key, default, description)` plus accessors.
 4. **Factory modules with the app's plugins**
    (`internal/pkg/fx/modules/lib/boost/factory/<factory>/module.go`).
-5. **claude-plugin skill**: replace the hand-written pieces above with the
+5. **dev@xgodev skill**: replace the hand-written pieces above with the
    annotations.
 
 ## Decided
