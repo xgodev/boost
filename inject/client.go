@@ -112,6 +112,7 @@ func init() {
 	}
 	addClosingClientFactory("cloud.google.com/go/pubsub/v2", "Client", "pubsub", boostFactories+"cloud.google.com/pubsub/v2", "NewClientWithConfigPath", "boost.factory.gcp.pubsub", grpcPlugins())
 	addClosingClientFactory("cloud.google.com/go/bigtable", "Client", "bigtable", boostFactories+"cloud.google.com/bigtable/v1", "NewClientWithConfigPath", "boost.factory.bigtable", grpcPlugins())
+	addClosingClientFactory("cloud.google.com/go/bigquery", "Client", "bigquery", boostFactories+"cloud.google.com/bigquery/v1", "NewClientWithConfigPath", "boost.factory.gcp.bigquery", grpcPlugins())
 
 	for path, factory := range map[string]string{
 		"github.com/gocql/gocql":                      boostFactories + "gocql/gocql/v1",

@@ -21,6 +21,7 @@ const (
 	natsPath     = "github.com/nats-io/nats.go"
 	pubsubPath   = "cloud.google.com/go/pubsub/v2"
 	bigtablePath = "cloud.google.com/go/bigtable"
+	bigqueryPath = "cloud.google.com/go/bigquery"
 	gocqlPath    = "github.com/gocql/gocql"
 	gocql2Path   = "github.com/apache/cassandra-gocql-driver/v2"
 	sqlDBKey     = "database/sql.DB"
@@ -49,6 +50,9 @@ func TestClientFactory(t *testing.T) {
 		{name: "bigtable", imports: map[string]string{"bigtable": bigtablePath}, tp: "*bigtable.Client", wantFound: true,
 			wantBuild: "github.com/xgodev/boost/factory/contrib/cloud.google.com/bigtable/v1.NewClientWithConfigPath"},
 		{name: "bigtable admin client", imports: map[string]string{"bigtable": bigtablePath}, tp: "*bigtable.AdminClient"},
+		{name: "bigquery", imports: map[string]string{"bigquery": bigqueryPath}, tp: "*bigquery.Client", wantFound: true,
+			wantBuild: "github.com/xgodev/boost/factory/contrib/cloud.google.com/bigquery/v1.NewClientWithConfigPath"},
+		{name: "bigquery dataset", imports: map[string]string{"bigquery": bigqueryPath}, tp: "*bigquery.Dataset"},
 		{name: "gocql", imports: map[string]string{"gocql": gocqlPath}, tp: "*gocql.Session", wantFound: true,
 			wantBuild: "github.com/xgodev/boost/factory/contrib/gocql/gocql/v1.NewSessionWithConfigPath"},
 		{name: "gocql v2", imports: map[string]string{"gocql": gocql2Path}, tp: "*gocql.Session", wantFound: true,
@@ -89,6 +93,9 @@ func TestClientFactories_PluginNames(t *testing.T) {
 	assert.Equal(t, []string{"datadog", "log", "prometheus"}, clientFactories[bigtablePath+".Client"].PluginNames())
 	assert.Equal(t, "boost.factory.bigtable", clientFactories[bigtablePath+".Client"].Root)
 	assert.True(t, clientFactories[bigtablePath+".Client"].Close, "the module closes the bigtable client when the app stops")
+	assert.Equal(t, []string{"datadog", "log", "prometheus"}, clientFactories[bigqueryPath+".Client"].PluginNames())
+	assert.Equal(t, "boost.factory.gcp.bigquery", clientFactories[bigqueryPath+".Client"].Root)
+	assert.True(t, clientFactories[bigqueryPath+".Client"].Close, "the module closes the bigquery client when the app stops")
 	for _, key := range []string{
 		mongoPath + ".Conn",
 		"github.com/xgodev/boost/factory/contrib/go.mongodb.org/mongo-driver/v1.Conn",
@@ -421,6 +428,8 @@ func TestGenerator_RenderClosingClients(t *testing.T) {
 			file: "client/cloud.google.com/go/bigtable/default_client.go", golden: "bigtable_default_client.go.golden"},
 		{name: "bigtable named", pkg: "bigtable", path: bigtablePath, tp: "*bigtable.Client", inject: "index=0, name=catalog, plugins=[log, datadog, prometheus]",
 			file: "client/cloud.google.com/go/bigtable/catalog_client.go"},
+		{name: "bigquery named", pkg: "bigquery", path: bigqueryPath, tp: "*bigquery.Client", inject: "index=0, name=history, plugins=[log]",
+			file: "client/cloud.google.com/go/bigquery/history_client.go"},
 		{name: "gocql", pkg: "gocql", path: gocqlPath, tp: "*gocql.Session", inject: "index=0, name=store, plugins=[health]",
 			file: "client/github.com/gocql/gocql/store_session.go"},
 		{name: "gocql v2", pkg: "gocql", path: gocql2Path, tp: "*gocql.Session", inject: "index=0, name=ledger, plugins=[health]",

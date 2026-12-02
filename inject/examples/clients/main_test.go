@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -18,6 +21,7 @@ import (
 	"github.com/xgodev/boost/inject/examples/clients/catalog"
 	"github.com/xgodev/boost/inject/examples/clients/events"
 	"github.com/xgodev/boost/inject/examples/clients/gen"
+	"github.com/xgodev/boost/inject/examples/clients/history"
 	"github.com/xgodev/boost/inject/examples/clients/ledger"
 	"github.com/xgodev/boost/inject/examples/clients/orders"
 	"github.com/xgodev/boost/inject/examples/clients/store"
@@ -26,8 +30,8 @@ import (
 
 // TestGeneratedModulesStartAndStopTheClients boots the app against an
 // embedded NATS server, the Pub/Sub fake, a fake CQL node, reached by both
-// gocql drivers, and the in-process Bigtable emulator: each client works
-// after start and is closed after stop.
+// gocql drivers, the in-process Bigtable emulator and a fake BigQuery REST
+// API: each client works after start and is closed after stop.
 func TestGeneratedModulesStartAndStopTheClients(t *testing.T) {
 	opts := natsserver.DefaultTestOptions
 	opts.Port = -1
@@ -46,6 +50,10 @@ func TestGeneratedModulesStartAndStopTheClients(t *testing.T) {
 	startBigtable(t, "example", "catalog")
 	t.Setenv("BOOST_FACTORY_BIGTABLE_CLIENTS_CATALOG_PROJECT", "example")
 	t.Setenv("BOOST_FACTORY_BIGTABLE_CLIENTS_CATALOG_INSTANCE", "catalog")
+	bq := startBigQuery(t, "example")
+	t.Setenv("BOOST_FACTORY_GCP_BIGQUERY_CLIENTS_HISTORY_API__OPTIONS_PROJECT__ID", "example")
+	t.Setenv("BOOST_FACTORY_GCP_BIGQUERY_CLIENTS_HISTORY_API__OPTIONS_USE__EMULATOR", "true")
+	t.Setenv("BOOST_FACTORY_GCP_BIGQUERY_CLIENTS_HISTORY_API__OPTIONS_EMULATOR__HOST", bq.URL+"/bigquery/v2/")
 	boost.Start() // loads the config keys the generated modules registered
 
 	ctx := context.Background()
@@ -54,7 +62,8 @@ func TestGeneratedModulesStartAndStopTheClients(t *testing.T) {
 	var cluster *store.Cluster
 	var ledgerCluster *ledger.Cluster
 	var prices *catalog.Prices
-	app := fx.New(gen.Module(), fx.Populate(&publisher, &topics, &cluster, &ledgerCluster, &prices), fx.NopLogger)
+	var sales *history.Reader
+	app := fx.New(gen.Module(), fx.Populate(&publisher, &topics, &cluster, &ledgerCluster, &prices, &sales), fx.NopLogger)
 	require.NoError(t, app.Err())
 	require.NoError(t, app.Start(ctx))
 
@@ -70,6 +79,9 @@ func TestGeneratedModulesStartAndStopTheClients(t *testing.T) {
 	price, err := prices.Get(ctx, "sku-1")
 	require.NoError(t, err)
 	assert.Equal(t, "9.90", price)
+	name, err := sales.Name(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "Sales history", name)
 
 	require.NoError(t, app.Stop(ctx))
 
@@ -97,6 +109,20 @@ func startBigtable(t *testing.T, project, instance string) {
 	defer func() { _ = admin.Close() }()
 	require.NoError(t, admin.CreateTable(ctx, catalog.Table))
 	require.NoError(t, admin.CreateColumnFamily(ctx, catalog.Table, catalog.Family))
+}
+
+// startBigQuery starts a fake of the BigQuery REST API that knows only the
+// sales dataset of project.
+func startBigQuery(t *testing.T, project string) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /bigquery/v2/projects/"+project+"/datasets/"+history.Dataset, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"datasetReference":{"projectId":%q,"datasetId":%q},"friendlyName":"Sales history"}`, project, history.Dataset)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
 }
 
 // TestGeneratedCodeIsUpToDate fails when gen/ differs from what the
