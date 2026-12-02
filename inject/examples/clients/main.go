@@ -1,6 +1,6 @@
 // Command clients wires a NATS connection, a Pub/Sub client, gocql sessions
-// of both drivers and a Bigtable client that inject builds from @Inject, and
-// stops them with the app.
+// of both drivers, a Bigtable client and a BigQuery client that inject builds
+// from @Inject, and stops them with the app.
 //
 // Regenerate the modules in gen/ with:
 //
@@ -16,6 +16,7 @@ import (
 	"github.com/xgodev/boost/inject/examples/clients/catalog"
 	"github.com/xgodev/boost/inject/examples/clients/events"
 	"github.com/xgodev/boost/inject/examples/clients/gen"
+	"github.com/xgodev/boost/inject/examples/clients/history"
 	"github.com/xgodev/boost/inject/examples/clients/ledger"
 	"github.com/xgodev/boost/inject/examples/clients/orders"
 	"github.com/xgodev/boost/inject/examples/clients/store"
@@ -32,7 +33,8 @@ func main() {
 	var cluster *store.Cluster
 	var ledgerCluster *ledger.Cluster
 	var prices *catalog.Prices
-	app := fx.New(gen.Module(), fx.Populate(&publisher, &topics, &cluster, &ledgerCluster, &prices), fx.NopLogger)
+	var sales *history.Reader
+	app := fx.New(gen.Module(), fx.Populate(&publisher, &topics, &cluster, &ledgerCluster, &prices, &sales), fx.NopLogger)
 	if err := app.Start(ctx); err != nil {
 		log.Fatalf("%v", err)
 	}
@@ -53,6 +55,11 @@ func main() {
 
 	if err := prices.Set(ctx, "sku-1", "9.90"); err != nil {
 		log.Errorf("%v", err)
+	}
+	if name, err := sales.Name(ctx); err != nil {
+		log.Errorf("%v", err)
+	} else {
+		log.Infof("bigquery dataset %s", name)
 	}
 
 	// Stop closes the connection, the clients and the sessions.
