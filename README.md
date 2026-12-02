@@ -939,7 +939,7 @@ same or get better, never worse.
 
  require (
 -	github.com/xgodev/boost v1.1.1
-+	github.com/xgodev/boost v1.10.0
++	github.com/xgodev/boost v1.11.0
  )
 ```
 
@@ -950,7 +950,7 @@ ok  github.com/acme/shop/...
 
 1 line changed in go.mod, **0 lines changed in your code**.
 
-Releases: 2024-07 → `v1.1.0` → `v1.1.1` → **`v1.10.0`**
+Releases: 2024-07 → `v1.1.0` → `v1.1.1` → **`v1.11.0`**
 ([all releases](https://github.com/xgodev/boost/releases)).
 
 ## There's a factory for that.
@@ -1078,13 +1078,13 @@ Same shape for every factory: `New…(ctx, plugins...)` and keys under
 
 ## Coding agents that follow the rules.
 
-The [`claude-plugin@xgodev`](https://github.com/xgodev/claude-plugin) plugin
+The [`dev@xgodev`](https://github.com/xgodev/marketplace) plugin
 teaches Claude Code boost's Iron Laws and the project layout, and runs the
 comparative quality gate before every push.
 
 ```
-/plugin marketplace add xgodev/claude-plugin
-/plugin install claude-plugin@xgodev
+/plugin marketplace add xgodev/marketplace
+/plugin install dev@xgodev
 ```
 
 1. **`boost.Start()` first.** Config and log exist only after it.
