@@ -61,6 +61,7 @@ func newRun(ctx context.Context, src, out, cmd string) (*run, error) {
 		GeneratorOptions: inject.GeneratorOptions{ModulePath: modulePath, ModuleDir: moduleDir, OutputDir: r.out,
 			DefaultClients: spec.DefaultClients(), NamedClients: spec.NamedClients()},
 		CmdDir: r.cmd,
+		APIDir: filepath.Join(r.src, apiDir),
 	}
 	r.modules, r.apps = len(g.Vertices), len(spec.Apps)
 	r.inject = inject.NewGenerator(g, opts.GeneratorOptions)
@@ -69,9 +70,10 @@ func newRun(ctx context.Context, src, out, cmd string) (*run, error) {
 }
 
 // Generate writes the inject modules and the doors of the annotations under
-// src to out, and the main of every app to cmd (none when cmd is empty): what
-// cmd/builder does. It writes nothing when an annotation is not valid or the
-// main of an app was written by hand.
+// src to out, the main of every app to cmd (none when cmd is empty) and the
+// OpenAPI spec of every REST server to src/api: what cmd/builder does. It
+// writes nothing when an annotation is not valid or the main of an app or
+// an OpenAPI spec was written by hand.
 func Generate(ctx context.Context, src, out, cmd string) error {
 	r, err := newRun(ctx, src, out, cmd)
 	if err != nil {
@@ -86,6 +88,9 @@ func Generate(ctx context.Context, src, out, cmd string) error {
 	if _, err := r.doors.RenderCmd(ctx); err != nil {
 		return err
 	}
+	if _, err := r.doors.renderOwnedAPI(); err != nil {
+		return err
+	}
 	if err := r.inject.Generate(ctx); err != nil {
 		return err
 	}
@@ -97,10 +102,10 @@ func Generate(ctx context.Context, src, out, cmd string) error {
 	return nil
 }
 
-// Stale returns the files Generate would write, change or remove under out
-// and cmd, as slash-separated paths relative to src, sorted; none when the
+// Stale returns the files Generate would write, change or remove under out,
+// cmd and src/api, as slash-separated paths relative to src, sorted; none when the
 // generated code is up to date. It writes nothing, so a test of the
-// application can fail when gen/ or a main is stale:
+// application can fail when gen/, a main or an OpenAPI spec is stale:
 //
 //	stale, err := builder.Stale(ctx, ".", "gen", "cmd")
 func Stale(ctx context.Context, src, out, cmd string) ([]string, error) {
@@ -124,6 +129,10 @@ func Stale(ctx context.Context, src, out, cmd string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	apis, err := r.doors.RenderAPI()
+	if err != nil {
+		return nil, err
+	}
 
 	var stale []string
 	report := func(p string) error {
@@ -139,6 +148,16 @@ func Stale(ctx context.Context, src, out, cmd string) ([]string, error) {
 	}
 	if r.cmd != "" {
 		if err := diff(r.cmd, mains, report, generatedHeader); err != nil {
+			return nil, err
+		}
+	}
+
+	apiStale, err := staleAPI(filepath.Join(r.src, apiDir), apis)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range apiStale {
+		if err := report(p.abs); err != nil {
 			return nil, err
 		}
 	}

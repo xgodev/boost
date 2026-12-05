@@ -126,6 +126,21 @@ func TestAPI(t *testing.T) {
 		assert.NotEmpty(t, serve(rest, http.MethodGet, "/stocks/tshirt", "").Header().Get(echo.HeaderXRequestID), "requestId")
 	})
 
+	t.Run("swagger serves the OpenAPI spec of the @REST annotations", func(t *testing.T) {
+		got := serve(rest, http.MethodGet, "/swagger/doc.json", "")
+		require.Equal(t, http.StatusOK, got.Code)
+		var spec struct {
+			OpenAPI string                               `json:"openapi"`
+			Paths   map[string]map[string]map[string]any `json:"paths"`
+		}
+		require.NoError(t, json.Unmarshal(got.Body.Bytes(), &spec))
+		assert.Equal(t, "3.0.3", spec.OpenAPI)
+		assert.Equal(t, "createStock", spec.Paths["/stocks"]["post"]["operationId"])
+		assert.Equal(t, "findStock", spec.Paths["/stocks/{sku}"]["get"]["operationId"])
+		assert.Equal(t, "reserveStock", spec.Paths["/stocks/{sku}/reserve"]["post"]["operationId"])
+		assert.Equal(t, http.StatusOK, serve(rest, http.MethodGet, "/swagger/index.html", "").Code, "the swagger UI")
+	})
+
 	t.Run("the services run in their middlewares", func(t *testing.T) {
 		assert.Contains(t, reflect.TypeOf(reserve).Elem().PkgPath(), "gen/builder/middleware/",
 			"every consumer receives the decorator builder generates for @Middleware")

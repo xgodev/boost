@@ -822,6 +822,7 @@ the app modules and main.
 | | |
 |---|---|
 | `@REST` | echo route |
+| `@Request` · `@Response` · `@Param` | OpenAPI spec · Swagger UI |
 | `@GRPC` | gRPC service |
 | `@Function` | azure functions · cloudevents · kafka · kafka-go · lambda · nats · pubsub |
 | `@MCP` | MCP tool |

@@ -27,6 +27,8 @@ type request struct {
 
 // Create stores the order in the body when its item is in stock.
 // @REST(method=POST, path=/orders)
+// @Request(type=request)
+// @Response(status=201, type=order.Order)
 func (h *Handler) Create(c echo.Context) error {
 	var req request
 	if err := c.Bind(&req); err != nil || req.Item == "" {
@@ -44,6 +46,7 @@ func (h *Handler) Create(c echo.Context) error {
 
 // Get returns an order.
 // @REST(method=GET, path=/orders/:id)
+// @Response(type=order.Order)
 func (h *Handler) Get(c echo.Context) error {
 	o, ok := h.svc.Get(c.Param("id"))
 	if !ok {

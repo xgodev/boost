@@ -21,7 +21,9 @@ func New(svc finder.Service) *Handler {
 }
 
 // Handle returns the stock of the sku in the path.
-// @REST(method=GET, path=/stocks/:sku)
+// @REST(method=GET, path=/stocks/:sku, id=findStock, tags=stock)
+// @Param(in=path, name=sku, description=item of the stock)
+// @Response(type=model.Stock)
 func (h *Handler) Handle(c echo.Context) error {
 	s, err := h.svc.Find(c.Request().Context(), c.Param("sku"))
 	if err != nil {

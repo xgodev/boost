@@ -55,6 +55,15 @@ type modulesData struct {
 	Modules []string            // module calls, in order
 }
 
+// openAPIData feeds the template of builder/<app>/openapi/doc.go.
+type openAPIData struct {
+	Header string
+	App    string
+	Server string
+	File   string // the OpenAPI file of the server, api/<apiFile>
+	Spec   string // the spec as JSON
+}
+
 // mainData feeds the template of cmd/<app>/main.go.
 type mainData struct {
 	Header string

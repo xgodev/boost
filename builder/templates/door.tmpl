@@ -176,3 +176,39 @@ func (d *{{$.Type}}) {{.Method}}(ctx {{$.Context}}.Context{{.Params}}) {{.Result
 }
 {{end -}}
 {{end}}
+
+{{define "openapi" -}}
+{{.Header}}
+
+// Package openapi registers with swag the OpenAPI spec of server {{.Server}}
+// of app {{.App}}, {{.File}}: the swagger plugin serves it.
+package openapi
+
+import (
+	"sync"
+
+	"github.com/swaggo/swag"
+	"go.uber.org/fx"
+)
+
+// Spec is the OpenAPI spec of server {{.Server}} of app {{.App}}, as JSON.
+const Spec = {{printf "%q" .Spec}}
+
+type doc struct{}
+
+// ReadDoc returns Spec.
+func (doc) ReadDoc() string {
+	return Spec
+}
+
+var once sync.Once
+
+// Module registers Spec with swag under swag.Name, the instance the swagger
+// plugin serves, once; the server door includes it.
+func Module() fx.Option {
+	once.Do(func() {
+		swag.Register(swag.Name, doc{})
+	})
+	return fx.Options()
+}
+{{end}}

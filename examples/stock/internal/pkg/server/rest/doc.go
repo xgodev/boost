@@ -6,5 +6,5 @@
 // key of the JWKS on every other route. Each plugin has its own enabled key
 // under boost.factory.echo.plugins.
 //
-// @Server(type=rest, plugins=[recover, requestId, logger, errorHandler, health, prometheus, jwt])
+// @Server(type=rest, plugins=[recover, requestId, logger, errorHandler, health, prometheus, jwt, swagger])
 package rest
