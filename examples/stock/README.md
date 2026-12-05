@@ -59,6 +59,9 @@ $ curl -XPOST localhost:8080/stocks/cap/reserve
 $ curl -XPOST localhost:8080/stocks/cap/reserve
 {"httpStatusCode":409,"errorCode":"409","message":"cap is sold out"}
 
+$ curl localhost:8080/swagger/doc.json
+{"openapi":"3.0.3","info":{"title":"api","version":"1.0.0"},"paths":{"/stocks":{"post":{"operationId":"createStock","summary":"Creates the stock in the body.",...
+
 $ curl localhost:8080/health
 {"status":"OK"}
 ```
@@ -130,6 +133,7 @@ Every switch is a config key; the env var is the key in upper case with `_`.
 | CloudEvents / NATS function | `internal/app/worker/cloudevents/handler/stock/reserver/handler.go` | `@Function(adapter=[cloudevents, nats])` |
 | Job | `internal/app/stockcheck/job/stock/checker/handler.go` | `@Job` |
 | Server plugins | `internal/pkg/server/{rest,grpc,mcp,cloudevents}/doc.go` | `@Server` |
+| OpenAPI spec (`api/api/openapi.yaml`, UI at `localhost:8080/swagger/index.html`, `boost.factory.echo.plugins.swagger.enabled`) | `internal/app/api/rest/handler/stock/*/handler.go`, `internal/pkg/server/rest/doc.go` | `@Request`, `@Response`, `@Param`, `@Server(plugins=[..., swagger])` |
 | JWT authentication (off by default) | `internal/pkg/server/rest/doc.go` | `@Server(plugins=[..., jwt])` |
 | REST model | `internal/pkg/server/rest/model/stock.go` | -- |
 | Service middlewares (log, prometheus) | `internal/pkg/domain/service/stock/*/local/service.go` | `@Middleware` |

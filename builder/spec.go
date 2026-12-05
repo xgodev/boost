@@ -62,11 +62,44 @@ type Server struct {
 	Builtin []string
 }
 
-// Route is a @REST annotation: an HTTP method and path served by a handler.
+// Route is a @REST annotation: an HTTP method and path served by a handler,
+// and what the OpenAPI spec of its server says about it.
 type Route struct {
 	Method  string // upper case
 	Path    string
 	Handler Handler
+	// ID is the operationId: id= of @REST, or the handler's name made
+	// unique in the spec by the generator when empty.
+	ID string
+	// Tags are tags= of @REST, or the package of the handler.
+	Tags []string
+	// Summary and Description come from the doc comment of the handler.
+	Summary     string
+	Description string
+	// Request is the type of @Request, the JSON body; nil without one.
+	Request types.Type
+	// Responses are the @Response of the handler, sorted by status.
+	Responses []Response
+	// Params are the @Param of the handler and the path parameters of
+	// Path, in the order of the path then the order written.
+	Params []Param
+}
+
+// Response is a @Response annotation: a status of a route and the type of
+// its JSON body.
+type Response struct {
+	Status      int
+	Type        types.Type // nil for a response without a body
+	Description string
+}
+
+// Param is a @Param annotation, or a parameter of the path of a route.
+type Param struct {
+	In          string // query, path or header
+	Name        string
+	Type        string // string, integer, number or boolean
+	Required    bool
+	Description string
 }
 
 // Service is a @GRPC annotation: the value provided by an inject

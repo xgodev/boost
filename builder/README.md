@@ -46,11 +46,15 @@ func Live(c echo.Context) error { ... }
 | `path` | yes | echo path (`/orders/:id`) |
 | `server` | no | server name, default `rest`; each server is its own echo instance |
 | `app` | no | application (binary) that hosts the route, default `api` |
+| `id` | no | `operationId` in the [OpenAPI spec](#openapi), default the method name |
+| `tags` | no | OpenAPI tags, one (`tags=orders`) or a list (`tags=[orders, read]`), default the handler's package |
 
 - The handler is `func(echo.Context) error`, a function or a method.
 - On a method, the receiver (`*T` or `T`) must be provided by a default
   `@Provide`: the door gets it from the graph.
 - `@REST` is repeatable: each line is one route of the same handler.
+- `@Request`, `@Response` and `@Param` document the route in the
+  [OpenAPI spec](#openapi).
 
 ### `@GRPC`: a service on the gRPC server
 
@@ -357,7 +361,9 @@ gen/
   builder/<app>/<server>_module.go   # one REST, gRPC or MCP server and its routes/services/tools
   builder/<app>/function_module.go   # the @Function handler and its adapter
   builder/<app>/job_module.go        # the @Job handler, run once
+  builder/<app>/openapi/doc.go       # the OpenAPI spec registered with swag, when @Server lists swagger
   builder/middleware/<package path>/<func>_middleware.go # Decorate<Func>(): the @Middleware decorator
+api/<app>/openapi.yaml               # the OpenAPI spec of the rest server (openapi-<server>.yaml for another)
 ```
 
 `gen/` mirrors the project: a package in `internal/app/api/rest` gets its
@@ -419,6 +425,89 @@ fails the generation instead of being overwritten. Other files under `cmd/`
 func Plugins() []boostecho.Plugin { ... }
 ```
 
+## OpenAPI
+
+`go generate` writes the OpenAPI 3.0.3 spec of every REST server from its
+`@REST` annotations, with no other code: `api/<app>/openapi.yaml` for `rest`,
+`api/<app>/openapi-<server>.yaml` for another server (`api/` next to the
+scanned directory). Each `@REST` is one operation:
+
+- the path is the echo path with `:id` written `{id}` (and `*` written
+  `{wildcard}`); every path parameter is a required string unless a
+  `@Param(in=path)` says otherwise;
+- `summary` is the first line of the handler's doc comment, `description` the
+  lines after it;
+- `operationId` is the method name, or `id=` of `@REST` (the package or the
+  receiver is prepended when two handlers share a name);
+- `tags` is the handler's package, or `tags=` of `@REST`.
+
+Three annotations, all optional, describe the bodies and parameters; they go
+on the `@REST` handler and hold for each of its routes:
+
+```go
+// Create creates an order.
+// It checks the stock first.
+// @REST(method=POST, path=/orders)
+// @Request(type=CreateOrder)
+// @Response(status=201, type=order.Order)
+// @Response(status=409, description=Out of stock)
+func (h *Handler) Create(c echo.Context) error { ... }
+
+// List returns the orders.
+// @REST(method=GET, path=/orders, id=listOrders, tags=[orders, read])
+// @Param(in=query, name=limit, type=integer, description=most orders to return)
+// @Response(type=[]order.Order)
+func (h *Handler) List(c echo.Context) error { ... }
+```
+
+| Annotation | Key | Meaning |
+|---|---|---|
+| `@Request` | `type` | the JSON body (`requestBody`, required); one per handler |
+| `@Response` | `status` | HTTP status, default `200`; repeatable, one per status |
+| | `type` | the JSON body; without it the response has no body |
+| | `description` | default the status text (`Created`) |
+| `@Param` | `in` | `query`, `path` or `header` |
+| | `name` | parameter name; a `path` one must be in the path |
+| | `type` | `string` (default), `integer`, `number` or `boolean` |
+| | `required` | `true` or `false` (default); a `path` parameter is always required |
+| | `description` | free text |
+
+`type` is a Go type as the handler's file writes it: a type of the
+handler's package (`CreateOrder`), of a package the file imports
+(`order.Order`), or a pointer, slice or map of one (`*Order`, `[]Order`,
+`map[string]Order`). The schema follows `encoding/json`: the json tag names
+the property, `omitempty`/`omitzero` make it optional and `-` leaves it out,
+`,string` makes it a string, unexported fields are skipped and embedded
+structs are promoted. `time.Time` is a `date-time` string, `[]byte` a
+`byte` string, slices are arrays, maps are objects with
+`additionalProperties`, and every named struct goes to
+`components/schemas` and is referenced from there.
+
+Without `@Response` an operation answers `200` with no body. Every operation
+also answers `4XX` and `5XX` with `Error`, the
+[`restresponse.Error`](../model/restresponse) body the `errorHandler` plugin
+writes.
+
+With `swagger` among the plugins of the server's
+[`@Server`](#server-the-plugins-of-a-server), builder also writes
+`gen/builder/<app>/openapi/doc.go`, which registers the spec with
+[swag](https://github.com/swaggo/swag), and the server's door includes it:
+the swagger plugin serves the spec at `/swagger/doc.json` and the UI at
+`/swagger/index.html`. swag holds one spec per process, so only one REST
+server of an app may list `swagger`.
+
+```go
+// Package rest configures the rest server.
+// @Server(type=rest, plugins=[recover, requestId, logger, errorHandler, swagger])
+package rest
+```
+
+The spec is generated like `gen/`: it starts with
+`# Code generated by builder; DO NOT EDIT.`, every run removes the generated
+specs no longer produced, `Stale` reports the ones that differ, and an
+`openapi.yaml` written by hand fails the generation instead of being
+overwritten.
+
 ## Validation
 
 The command fails, without touching the output directory, when:
@@ -457,20 +546,30 @@ The command fails, without touching the output directory, when:
   rules above, or two constructors decorate the same interface (unless they
   are implementations of the same set);
 - `cmd/<app>/main.go` exists and was not generated by builder;
+- `@Request`, `@Response` or `@Param` is on a function without `@REST`;
+  `@Request` is repeated; a `type` does not exist or is not a type name, a
+  pointer, slice or map; a `@Response` `status` is repeated or not between
+  100 and 599; a `@Param` `in` or `type` is unknown, has no `name`, is
+  repeated, or is `in=path` with a name the path does not have;
+- two routes of a server are one OpenAPI path (`/orders/:id` and
+  `/orders/:key`), or two REST servers of an app list `swagger`;
+- `api/<app>/openapi.yaml` exists and was not generated by builder;
 - any inject validation fails (see [`inject`](../inject#validation)).
 
 ## Library
 
 ```go
-// what cmd/builder does: gen/ under the module of src, mains under cmd
+// what cmd/builder does: gen/ under the module of src, mains under cmd,
+// OpenAPI specs under src/api
 err := builder.Generate(ctx, src, "gen", "cmd") // empty cmd: no main
 
 // the files Generate would write, change or remove, relative to src
+// (OpenAPI specs included)
 stale, err := builder.Stale(ctx, src, "gen", "cmd")
 ```
 
-`Stale` writes nothing, which lets a test of the app check that `gen/` and
-the mains are up to date:
+`Stale` writes nothing, which lets a test of the app check that `gen/`, the
+mains and the OpenAPI specs are up to date:
 
 ```go
 func TestGeneratedCodeIsUpToDate(t *testing.T) {
@@ -494,6 +593,7 @@ opts := builder.Options{
 doors := builder.NewGenerator(spec, opts)
 files, _ := doors.Render(ctx)    // builder/<app>/... and builder/middleware/... relative to OutputDir
 mains, _ := doors.RenderCmd(ctx) // <app>/main.go relative to CmdDir
+specs, _ := doors.RenderAPI()    // <app>/openapi.yaml relative to the api directory (Options.APIDir for Generate)
 // or doors.Generate(ctx) to write both
 ```
 
@@ -501,7 +601,9 @@ mains, _ := doors.RenderCmd(ctx) // <app>/main.go relative to CmdDir
 
 [`examples/simple`](./examples/simple) has three apps:
 
-- `api`: REST `POST /orders` and `GET /orders/:id` on `rest`, `GET`/`HEAD
+- `api`: REST `POST /orders` and `GET /orders/:id` on `rest` (documented
+  with `@Request`/`@Response`, spec in
+  [`api/api/openapi.yaml`](./examples/simple/api/api/openapi.yaml)), `GET`/`HEAD
   /live` on `admin` (built with the `X-Served-By: admin` plugin of
   `probe.Plugins`), the gRPC health service on `grpc` and the `check_stock`
   MCP tool of `stocktool` on `mcp`; `POST /orders` and `check_stock`
@@ -548,8 +650,8 @@ and it exits 1 within seconds), and fail when `gen/` or a main is stale.
 
 - A YAML spec: annotations are the only source, and server settings stay in
   boost config.
-- Generating OpenAPI or proto from annotations: the spec in `api/` is the
-  source, and code may come from it, never the reverse.
+- Generating proto from annotations: the `.proto` in `api/` is the source,
+  and code may come from it, never the reverse.
 - Transport-agnostic handlers: a handler is native to its door.
 - Per-route middleware and GraphQL.
 - `cache` and `fallback` in `@Middleware` (they need a cache manager or a
