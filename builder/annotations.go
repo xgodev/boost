@@ -28,12 +28,16 @@ const (
 	middlewareDir     = "middleware" // gen/builder/middleware holds the decorators, so no app takes the name
 )
 
-// restArgs are the arguments of @REST(method=GET, path=/x, server=rest, app=api).
+// restArgs are the arguments of
+// @REST(method=GET, path=/x, server=rest, app=api, id=GetX, tags=[x]); id and
+// tags only change the operation of the route in the OpenAPI spec.
 type restArgs struct {
 	Method string `attr:"method"`
 	Path   string `attr:"path"`
 	Server string `attr:"server"`
 	App    string `attr:"app"`
+	ID     string `attr:"id"`
+	Tags   string `attr:"tags"`
 }
 
 // grpcArgs are the arguments of @GRPC(register=pb.RegisterXServer, server=grpc, app=api).
@@ -138,7 +142,7 @@ var (
 		},
 	}
 
-	restKeys     = []string{"method", "path", "server", "app"}
+	restKeys     = []string{"method", "path", "server", "app", "id", "tags"}
 	grpcKeys     = []string{"register", "server", "app"}
 	mcpKeys      = []string{"name", "server", "app"}
 	functionKeys = []string{"adapter", "app", "middlewares", "client"}
@@ -253,14 +257,21 @@ func snakeCase(name string) string {
 	return b.String()
 }
 
-// toolDescription is the doc comment of the handler: its title, capitalized
-// once the leading name is gone, and the lines after it.
-func toolDescription(header annotation.EntryHeader) string {
+// summary is the title of the doc comment of the handler, capitalized once
+// the leading name is gone.
+func summary(header annotation.EntryHeader) string {
 	desc := header.Title
 	if desc != "" {
 		r, size := utf8.DecodeRuneInString(desc)
 		desc = string(unicode.ToUpper(r)) + desc[size:]
 	}
+	return desc
+}
+
+// toolDescription is the doc comment of the handler: its title, capitalized
+// once the leading name is gone, and the lines after it.
+func toolDescription(header annotation.EntryHeader) string {
+	desc := summary(header)
 	if header.Description != "" {
 		if desc != "" {
 			desc += "\n"

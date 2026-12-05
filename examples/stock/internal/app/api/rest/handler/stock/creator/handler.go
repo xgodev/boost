@@ -22,7 +22,9 @@ func New(svc creator.Service) *Handler {
 }
 
 // Handle creates the stock in the body.
-// @REST(method=POST, path=/stocks)
+// @REST(method=POST, path=/stocks, id=createStock, tags=stock)
+// @Request(type=model.Stock)
+// @Response(status=201, type=model.Stock)
 func (h *Handler) Handle(c echo.Context) error {
 	var body model.Stock
 	if err := c.Bind(&body); err != nil {

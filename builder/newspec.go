@@ -33,7 +33,8 @@ import (
 // a server given two @Server or both a @Server and a @Provide []Plugin. A
 // @Server of a server or adapter no app has is NotFound.
 func NewSpec(entries []annotation.Entry, g *graph.Graph[inject.Component], load PackageLoader) (*Spec, error) {
-	b := &specBuilder{graph: g, apps: map[string]*appState{}, middlewares: map[string]*Middleware{}, servers: map[string]*serverDecl{}}
+	b := &specBuilder{graph: g, apps: map[string]*appState{}, middlewares: map[string]*Middleware{}, servers: map[string]*serverDecl{},
+		docs: map[string]*routeDoc{}}
 
 	seen := map[string]bool{}
 	for _, entry := range entries {
@@ -47,6 +48,9 @@ func NewSpec(entries []annotation.Entry, g *graph.Graph[inject.Component], load 
 		}
 		seen[key] = true
 
+		if err := checkRouteDoc(entry); err != nil {
+			return nil, err
+		}
 		for _, ann := range entry.Annotations {
 			// a package doc only declares the plugins of a server
 			if entry.IsPackage() && ann.Name != "Server" {
@@ -78,6 +82,10 @@ func NewSpec(entries []annotation.Entry, g *graph.Graph[inject.Component], load 
 	if err := b.loadMiddlewares(load); err != nil {
 		return nil, err
 	}
+	if err := b.loadRouteTypes(load); err != nil {
+		return nil, err
+	}
+	b.setRouteTypes()
 	return b.spec()
 }
 
@@ -86,6 +94,8 @@ type specBuilder struct {
 	apps        map[string]*appState
 	middlewares map[string]*Middleware // by constructor key
 	servers     map[string]*serverDecl // the @Server, by serverKey
+	docs        map[string]*routeDoc   // the @Request, @Response and @Param of each @REST handler, by declName
+	types       []*typeExpr            // the types of @Request and @Response, resolved by loadRouteTypes
 }
 
 type appState struct {
@@ -169,7 +179,20 @@ func (b *specBuilder) addRoute(entry annotation.Entry, ann annotation.Annotation
 	if err := b.serve(app, server, method+" "+args.Path, ann.Name, where); err != nil {
 		return err
 	}
-	srv.Routes = append(srv.Routes, Route{Method: method, Path: args.Path, Handler: handler})
+	doc, err := b.routeDoc(entry)
+	if err != nil {
+		return err
+	}
+	pathParams, err := routeParams(doc, args.Path, where)
+	if err != nil {
+		return err
+	}
+	tags, err := routeTags(args.Tags, where, entry)
+	if err != nil {
+		return err
+	}
+	srv.Routes = append(srv.Routes, Route{Method: method, Path: args.Path, Handler: handler, ID: args.ID, Tags: tags,
+		Summary: summary(entry.Header), Description: entry.Header.Description, Params: pathParams})
 	return nil
 }
 
@@ -499,6 +522,9 @@ func (b *specBuilder) spec() (*Spec, error) {
 			}
 			app.Servers = append(app.Servers, srv)
 		}
+		if err := checkSwagger(app); err != nil {
+			return nil, err
+		}
 		if app.Function != nil {
 			app.Function.Builtin = b.functionBuiltin(name, app.Function)
 		}
@@ -589,4 +615,20 @@ func middlewareProviders(g *graph.Graph[inject.Component], names []string, where
 		}
 	}
 	return providers, nil
+}
+
+// checkSwagger fails when two REST servers of the app list the swagger
+// plugin: swag serves one spec per process.
+func checkSwagger(app App) error {
+	var with []string
+	for _, srv := range app.Servers {
+		if srv.Kind == KindREST && slices.Contains(srv.Builtin, swaggerPlugin) {
+			with = append(with, srv.Name)
+		}
+	}
+	if len(with) > 1 {
+		return errors.NotValidf("@Server of servers %s of app %s list the swagger plugin, and swag serves the OpenAPI spec of one server per process; list it in one of them",
+			strings.Join(with, ", "), app.Name)
+	}
+	return nil
 }
