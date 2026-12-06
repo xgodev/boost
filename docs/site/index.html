@@ -59,7 +59,7 @@
     <div class="proof" aria-label="Project facts">
       <span><b>58</b>factories</span>
       <span><b>46</b>libraries</span>
-      <span><b>108</b>plugins</span>
+      <span><b>113</b>plugins</span>
       <span><b>221</b>releases since 2024</span>
     </div>
 
@@ -805,7 +805,7 @@ srv.Serve(ctx)</pre>
         <div class="stats">
           <div class="stat"><b>58</b><span>factories</span></div>
           <div class="stat"><b>46</b><span>upstream libraries</span></div>
-          <div class="stat"><b>108</b><span>plugins</span></div>
+          <div class="stat"><b>113</b><span>plugins</span></div>
         </div>
       </article>
 
@@ -815,8 +815,9 @@ srv.Serve(ctx)</pre>
         <h3>Plugins</h3>
         <p>Behaviour you opt into per factory, applied in the order you list it.</p>
         <div class="chips">
-          <span class="chip on">cors</span><span class="chip on">requestid</span><span class="chip on">gzip</span><span class="chip on">log</span><span class="chip on">health</span><span class="chip">recover</span><span class="chip">bodylimit</span><span class="chip">prometheus</span><span class="chip">otel</span><span class="chip">datadog</span><span class="chip">swaggo</span><span class="chip">semaphore</span><span class="chip">jwt</span>
+          <span class="chip on">cors</span><span class="chip on">requestid</span><span class="chip on">gzip</span><span class="chip on">log</span><span class="chip on">health</span><span class="chip">recover</span><span class="chip">bodylimit</span><span class="chip">prometheus</span><span class="chip">otel</span><span class="chip">datadog</span><span class="chip">swaggo</span><span class="chip">semaphore</span><span class="chip">jwt</span><span class="chip">apikey</span><span class="chip">header</span><span class="chip">password</span><span class="chip">oidc</span><span class="chip">saml</span>
         </div>
+        <p>Login in any form, by config: <code>apikey</code>, <code>header</code>, <code>password</code>, <code>oidc</code>, <code>saml</code> and <code>jwt</code> put one identity in the context, and an interactive login keeps a signed browser session (<a class="ref" href="https://github.com/xgodev/boost/tree/main/factory/contrib/labstack/echo/v4/plugins/extra/auth">docs</a>).</p>
       </article>
 
       <!-- wrappers -->
@@ -883,6 +884,7 @@ ann.<span class="fn">Decode</span>(&amp;r)</pre>
         <p>An annotation says which door serves the handler. The builder writes the door, the app modules and <code>main</code>.</p>
         <div class="doors">
           <div class="door"><span class="a">@REST</span><span><a class="ref" href="https://echo.labstack.com/">echo</a> route</span></div>
+          <div class="door"><span class="a">@WebSocket</span><span>WebSocket route on <a class="ref" href="https://echo.labstack.com/">echo</a></span></div>
           <div class="door"><span class="a">@Request · @Response · @Param</span><span><a class="ref" href="https://spec.openapis.org/oas/v3.0.3">OpenAPI</a> spec · <a class="ref" href="https://github.com/swaggo/echo-swagger">Swagger UI</a></span></div>
           <div class="door"><span class="a">@GRPC</span><span><a class="ref" href="https://grpc.io/docs/languages/go/">gRPC</a> service</span></div>
           <div class="door"><span class="a">@Function</span><span><a class="ref" href="https://learn.microsoft.com/azure/azure-functions/functions-custom-handlers">azure functions</a> · <a class="ref" href="https://github.com/cloudevents/sdk-go">cloudevents</a> · <a class="ref" href="https://github.com/confluentinc/confluent-kafka-go">kafka</a> · <a class="ref" href="https://github.com/segmentio/kafka-go">kafka-go</a> · <a class="ref" href="https://github.com/aws/aws-lambda-go">lambda</a> · <a class="ref" href="https://github.com/nats-io/nats.go">nats</a> · <a class="ref" href="https://pkg.go.dev/cloud.google.com/go/pubsub">pubsub</a></span></div>
