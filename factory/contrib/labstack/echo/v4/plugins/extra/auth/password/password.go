@@ -154,4 +154,3 @@ func (p *Password) form(h *auth.Handle) e.HandlerFunc {
 		return h.Login(c, *id, c.FormValue("next"))
 	}
 }
-
