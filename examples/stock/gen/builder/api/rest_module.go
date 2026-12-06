@@ -10,17 +10,25 @@ import (
 	gen_creator_34324f41 "github.com/xgodev/boost/examples/stock/gen/internal/app/api/rest/handler/stock/creator"
 	gen_finder_773dc854 "github.com/xgodev/boost/examples/stock/gen/internal/app/api/rest/handler/stock/finder"
 	gen_reserver_e8b7ca47 "github.com/xgodev/boost/examples/stock/gen/internal/app/api/rest/handler/stock/reserver"
+	gen_watcher_792934c1 "github.com/xgodev/boost/examples/stock/gen/internal/app/api/rest/handler/stock/watcher"
 	src_creator_34324f41 "github.com/xgodev/boost/examples/stock/internal/app/api/rest/handler/stock/creator"
 	src_finder_773dc854 "github.com/xgodev/boost/examples/stock/internal/app/api/rest/handler/stock/finder"
 	src_reserver_e8b7ca47 "github.com/xgodev/boost/examples/stock/internal/app/api/rest/handler/stock/reserver"
+	src_watcher_792934c1 "github.com/xgodev/boost/examples/stock/internal/app/api/rest/handler/stock/watcher"
 	boostecho "github.com/xgodev/boost/factory/contrib/labstack/echo/v4"
 	echojwt "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/contrib/golang-jwt/jwt/v5"
 	echoprometheus "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/contrib/prometheus/client_golang/v1"
+	echoapikey "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/extra/auth/apikey"
+	echoheader "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/extra/auth/header"
+	echooidc "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/extra/auth/oidc"
+	echopassword "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/extra/auth/password"
+	echosaml "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/extra/auth/saml"
 	echoerrorhandler "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/extra/error_handler"
 	echohealth "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/local/extra/health"
 	echologger "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/local/wrapper/log"
 	echorecover "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/native/recover"
 	echorequestid "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/native/requestid"
+	boostwebsocket "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/websocket"
 	echofx "github.com/xgodev/boost/fx/modules/factory/contrib/labstack/echo/v4"
 )
 
@@ -43,15 +51,25 @@ func RestModule() fx.Option {
 					echohealth.Register,
 					echoprometheus.Register,
 					echojwt.Register,
+					echoapikey.Register,
+					echoheader.Register,
+					echopassword.Register,
+					echooidc.Register,
+					echosaml.Register,
 				}
 			}),
 			gen_creator_34324f41.NewModule(),
 			gen_finder_773dc854.NewModule(),
 			gen_reserver_e8b7ca47.NewModule(),
-			fx.Invoke(func(srv *boostecho.Server, h0 *src_creator_34324f41.Handler, h1 *src_finder_773dc854.Handler, h2 *src_reserver_e8b7ca47.Handler) {
+			gen_watcher_792934c1.NewModule(),
+			fx.Invoke(func(srv *boostecho.Server, h0 *src_creator_34324f41.Handler, h1 *src_finder_773dc854.Handler, h2 *src_reserver_e8b7ca47.Handler, h3 *src_watcher_792934c1.Handler) error {
 				srv.Add("POST", "/stocks", h0.Handle)
 				srv.Add("GET", "/stocks/:sku", h1.Handle)
 				srv.Add("POST", "/stocks/:sku/reserve", h2.Handle)
+				if err := boostwebsocket.Handle(srv, "/stocks/watch", h3.Watch); err != nil {
+					return err
+				}
+				return nil
 			}),
 		)
 	})

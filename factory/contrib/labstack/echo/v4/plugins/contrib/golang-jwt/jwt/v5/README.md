@@ -39,7 +39,15 @@ server does not boot.
   `errors.Unauthorizedf` from `model/errors`; the `errorHandler` plugin
   renders the usual JSON envelope (`{"httpStatusCode":401,"errorCode":"401","message":"invalid token"}`).
   The reason is logged at debug level, never sent to the caller.
-- A valid token → the claims go into the request context.
+- A valid token → the claims go into the request context, and the caller
+  as the [`identity.Identity`](../../../../../../../../../../model/identity) every
+  login method shares (`Method` `jwt`, `Subject` the `sub`, `Email` and
+  `Name` the `email` and `name` claims).
+- The plugin is one method of the server's
+  [login chain](../../../../extra/auth): with another login method on
+  (`apikey`, `header`, `password`, `oidc`, `saml`), a request without an
+  `Authorization: Bearer` header is asked of the others instead of refused.
+  A Bearer header that fails is refused all the same.
 - The JWKS is read once at boot and refreshed every hour. An unknown `kid`
   refreshes it at once (key rotation), at most once every 5 minutes; inside
   that window an unknown `kid` is refused without waiting.
@@ -62,6 +70,7 @@ func (h *Handler) Handle(c echo.Context) error {
 }
 ```
 
+Code that serves any login method reads `identity.FromContext(ctx)` instead.
 A handler test fakes a caller with `jwt.ContextWithClaims(ctx, jwt.Claims{"sub": "account-42"})`.
 
 ## Wiring

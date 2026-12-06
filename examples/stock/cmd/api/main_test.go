@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	jwtgo "github.com/golang-jwt/jwt/v5"
 	"github.com/labstack/echo/v4"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -35,6 +36,9 @@ import (
 	mongofact "github.com/xgodev/boost/factory/contrib/go.mongodb.org/mongo-driver/v2"
 	grpcserver "github.com/xgodev/boost/factory/contrib/google.golang.org/grpc/v1/server"
 	boostecho "github.com/xgodev/boost/factory/contrib/labstack/echo/v4"
+	"github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/extra/auth/apikey"
+	"github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/extra/auth/password"
+	boostws "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/websocket"
 	mcpserver "github.com/xgodev/boost/factory/contrib/modelcontextprotocol/go-sdk/v1/server"
 	"github.com/xgodev/boost/wrapper/config"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -225,6 +229,27 @@ func TestAPI(t *testing.T) {
 		require.Len(t, res.Content, 1)
 		assert.Equal(t, "$gt is not a sku: use 1 to 64 of a-z, 0-9 and -", res.Content[0].(*mcp.TextContent).Text)
 	})
+
+	t.Run("rest serves the websocket /stocks/watch", func(t *testing.T) {
+		live := httptest.NewServer(rest.Instance())
+		t.Cleanup(live.Close)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(live.URL, "http")+"/stocks/watch", nil)
+		require.NoError(t, err)
+		defer conn.CloseNow()
+		for sku, want := range map[string]string{
+			"tshirt": `{"sku":"tshirt","units":3}`,
+			"nope":   `{"sku":"nope","message":"nope is not in stock"}`,
+		} {
+			require.NoError(t, conn.Write(ctx, websocket.MessageText, []byte(sku)))
+			_, got, err := conn.Read(ctx)
+			require.NoError(t, err)
+			assert.JSONEq(t, want, string(got))
+		}
+		require.NoError(t, conn.Close(websocket.StatusNormalClosure, ""))
+	})
 }
 
 const childEnv = "STOCK_EXAMPLE_CHILD"
@@ -344,6 +369,85 @@ func TestAPIJWTChild(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, withToken("/stocks/tshirt", signed+"x").Code, "bad signature")
 	assert.JSONEq(t, `{"sku":"tshirt","units":3}`, withToken("/stocks/tshirt", signed).Body.String())
 	assert.Equal(t, http.StatusOK, serve(rest, http.MethodGet, "/health", "").Code, "/health needs no token")
+}
+
+// loginEnv turns on two login methods the @Server of the rest server lists,
+// together: an api key for systems and email and password for people, whose
+// form login keeps a browser session signed with the session key.
+var loginEnv = []string{
+	"BOOST_FACTORY_ECHO_PLUGINS_APIKEY_ENABLED=true",
+	"BOOST_FACTORY_ECHO_PLUGINS_APIKEY_KEYS=" + apikey.Hash("billing", "billing-key"),
+	"BOOST_FACTORY_ECHO_PLUGINS_PASSWORD_ENABLED=true",
+	"BOOST_FACTORY_ECHO_PLUGINS_PASSWORD_USERS=ana@stock.test:" + password.Hash("ana-password"),
+	"BOOST_FACTORY_ECHO_PLUGINS_SESSION_KEY=" + strings.Repeat("k", 32),
+}
+
+// TestAPILogin boots app api with the apikey and password plugins on: a
+// route outside the skip paths takes either, a browser logs in by the form
+// and keeps a session, and the websocket opens only for a logged-in client.
+func TestAPILogin(t *testing.T) {
+	child(t, "TestAPILoginChild", loginEnv...)
+}
+
+// TestAPILoginChild runs in the process TestAPILogin starts.
+func TestAPILoginChild(t *testing.T) {
+	if os.Getenv(childEnv) != "1" {
+		t.Skip("run by TestAPILogin")
+	}
+
+	var rest *boostecho.Server
+	app := fx.New(append(api.Modules(), fx.NopLogger, fx.Populate(&rest))...)
+	require.NoError(t, app.Err())
+
+	call := func(method, target, body string, header ...string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, strings.NewReader(body))
+		for i := 0; i+1 < len(header); i += 2 {
+			req.Header.Set(header[i], header[i+1])
+		}
+		rec := httptest.NewRecorder()
+		rest.Instance().ServeHTTP(rec, req)
+		return rec
+	}
+
+	assert.Equal(t, http.StatusUnauthorized, call(http.MethodGet, "/stocks/tshirt", "").Code, "no login")
+	assert.Equal(t, http.StatusOK, call(http.MethodGet, "/health", "").Code, "/health needs no login")
+	assert.Equal(t, http.StatusOK, call(http.MethodGet, "/stocks/tshirt", "", "X-Api-Key", "billing-key").Code, "api key")
+	assert.Equal(t, http.StatusUnauthorized, call(http.MethodGet, "/stocks/tshirt", "", "X-Api-Key", "other").Code, "unknown api key")
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte("ana@stock.test:ana-password"))
+	assert.Equal(t, http.StatusOK, call(http.MethodGet, "/stocks/tshirt", "", echo.HeaderAuthorization, basic).Code, "http basic")
+
+	methods := call(http.MethodGet, "/auth/methods", "")
+	require.Equal(t, http.StatusOK, methods.Code)
+	assert.Contains(t, methods.Body.String(), `"url":"/auth/password"`, "the login page finds the form")
+
+	form := call(http.MethodPost, "/auth/password", "email=ana@stock.test&password=ana-password&next=/stocks/tshirt",
+		echo.HeaderContentType, echo.MIMEApplicationForm)
+	require.Equal(t, http.StatusSeeOther, form.Code, form.Body.String())
+	assert.Equal(t, "/stocks/tshirt", form.Header().Get(echo.HeaderLocation))
+	cookie := strings.Split(form.Header().Get(echo.HeaderSetCookie), ";")[0]
+	require.True(t, strings.HasPrefix(cookie, "boost_session="), cookie)
+	assert.JSONEq(t, `{"sku":"tshirt","units":3}`, call(http.MethodGet, "/stocks/tshirt", "", echo.HeaderCookie, cookie).Body.String(), "the session")
+	assert.Equal(t, http.StatusUnauthorized, call(http.MethodPost, "/auth/password", "email=ana@stock.test&password=wrong",
+		echo.HeaderContentType, echo.MIMEApplicationForm).Code, "wrong password")
+
+	live := httptest.NewServer(rest.Instance())
+	defer live.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	url := "ws" + strings.TrimPrefix(live.URL, "http") + "/stocks/watch"
+
+	conn, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{HTTPHeader: http.Header{echo.HeaderCookie: {cookie}}})
+	require.NoError(t, err)
+	require.NoError(t, conn.Write(ctx, websocket.MessageText, []byte("tshirt")))
+	_, got, err := conn.Read(ctx)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"sku":"tshirt","units":3}`, string(got), "the session opens the socket")
+	require.NoError(t, conn.Close(websocket.StatusNormalClosure, ""))
+
+	anon, _, err := websocket.Dial(ctx, url, nil)
+	require.NoError(t, err, "a browser cannot read a refused upgrade: the socket opens and closes")
+	_, _, err = anon.Read(ctx)
+	assert.Equal(t, boostws.CloseUnauthorized, websocket.CloseStatus(err), "no login closes with 4401")
 }
 
 const (

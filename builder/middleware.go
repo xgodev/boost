@@ -358,6 +358,9 @@ func appRoots(app App) []inject.Component {
 		for _, route := range srv.Routes {
 			receiver(route.Handler)
 		}
+		for _, socket := range srv.Sockets {
+			receiver(socket.Handler)
+		}
 		for _, svc := range srv.Services {
 			roots = append(roots, svc.Provider)
 		}

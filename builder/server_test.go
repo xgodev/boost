@@ -4,6 +4,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -155,5 +156,29 @@ func TestGenerator_RenderServer(t *testing.T) {
 		want, err := os.ReadFile(golden)
 		require.NoError(t, err, "run go test ./builder/ -run TestGenerator_RenderServer -update")
 		assert.Equal(t, string(want), string(src), name)
+	}
+}
+
+// TestServerTypes_PluginsExist checks that every plugin @Server(plugins=[...])
+// accepts is a package of this module with a Register function.
+func TestServerTypes_PluginsExist(t *testing.T) {
+	for typeName, tp := range serverTypes {
+		for name, pkg := range tp.Plugins {
+			t.Run(typeName+"/"+name, func(t *testing.T) {
+				dir := filepath.Join("..", filepath.FromSlash(strings.TrimPrefix(pkg, "github.com/xgodev/boost/")))
+				files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+				require.NoError(t, err)
+				var found bool
+				for _, f := range files {
+					if strings.HasSuffix(f, "_test.go") {
+						continue
+					}
+					src, err := os.ReadFile(f)
+					require.NoError(t, err)
+					found = found || strings.Contains(string(src), "\nfunc Register(")
+				}
+				assert.True(t, found, "%s has no func Register", pkg)
+			})
+		}
 	}
 }

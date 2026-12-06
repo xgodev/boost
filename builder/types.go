@@ -14,6 +14,7 @@ const (
 	cloudeventsPath = "github.com/cloudevents/sdk-go/v2"
 	eventPath       = "github.com/cloudevents/sdk-go/v2/event"
 	mcpPath         = "github.com/modelcontextprotocol/go-sdk/mcp"
+	websocketPath   = "github.com/coder/websocket"
 )
 
 // typeRef is a named type or function: its package import path and name.

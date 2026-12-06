@@ -2,7 +2,7 @@
 
 `builder` generates the doors of an application on top of
 [`inject`](../inject): a handler declares with an annotation which door serves
-it (a REST route on echo, a gRPC service, an MCP tool, the event
+it (a REST route on echo, a WebSocket route, a gRPC service, an MCP tool, the event
 function or a job that runs once), and the
 generator writes one fx module per door, a `Modules()` per app and the `main`
 of every app. `@Middleware` on a constructor wraps every method of the
@@ -55,6 +55,41 @@ func Live(c echo.Context) error { ... }
 - `@REST` is repeatable: each line is one route of the same handler.
 - `@Request`, `@Response` and `@Param` document the route in the
   [OpenAPI spec](#openapi).
+
+### `@WebSocket`: a WebSocket route on echo
+
+```go
+package chat
+
+import "github.com/coder/websocket"
+
+// Serve talks to the browser of the logged in user.
+// @WebSocket(path=/chat)
+func (h *Handler) Serve(ctx context.Context, conn *websocket.Conn) error {
+	id, _ := identity.FromContext(ctx) // who logged in
+	...
+}
+```
+
+| Key | Required | Meaning |
+|---|---|---|
+| `path` | yes | echo path of the handshake (`/chat`) |
+| `server` | no | REST server name, default `rest` |
+| `app` | no | application (binary) that hosts the route, default `api` |
+
+- The handler is `func(context.Context, *websocket.Conn) error`
+  ([`coder/websocket`](https://github.com/coder/websocket)), a function or a
+  method with a provided receiver, as in `@REST`.
+- The door serves it with
+  [`websocket.Handle`](../factory/contrib/labstack/echo/v4/websocket): the
+  route sits behind the server's [login chain](../factory/contrib/labstack/echo/v4/plugins/extra/auth),
+  so `ctx` carries the identity of the session, key or token that opened it.
+  A refused handshake is upgraded and closed with code `4401`, which a
+  browser can read (a 401 never reaches its script); a handler error closes
+  with `1011`.
+- The handshake is a `GET`: a `@REST(method=GET)` on the same path and
+  server fails.
+- A WebSocket route is not in the OpenAPI spec.
 
 ### `@GRPC`: a service on the gRPC server
 
@@ -282,6 +317,11 @@ package rest
 | `errorHandler` | [`extra/error_handler`](../factory/contrib/labstack/echo/v4/plugins/extra/error_handler) | yes |
 | `health` | [`local/extra/health`](../factory/contrib/labstack/echo/v4/plugins/local/extra/health) | yes |
 | `jwt` | [`contrib/golang-jwt/jwt/v5`](../factory/contrib/labstack/echo/v4/plugins/contrib/golang-jwt/jwt/v5) (off until `.enabled=true`) |  |
+| `apikey` | [`extra/auth/apikey`](../factory/contrib/labstack/echo/v4/plugins/extra/auth/apikey) (off until `.enabled=true`) |  |
+| `header` | [`extra/auth/header`](../factory/contrib/labstack/echo/v4/plugins/extra/auth/header) (off until `.enabled=true`) |  |
+| `password` | [`extra/auth/password`](../factory/contrib/labstack/echo/v4/plugins/extra/auth/password) (off until `.enabled=true`) |  |
+| `oidc` | [`extra/auth/oidc`](../factory/contrib/labstack/echo/v4/plugins/extra/auth/oidc) (off until `.enabled=true`) |  |
+| `saml` | [`extra/auth/saml`](../factory/contrib/labstack/echo/v4/plugins/extra/auth/saml) (off until `.enabled=true`) |  |
 | `prometheus` | [`contrib/prometheus/client_golang/v1`](../factory/contrib/labstack/echo/v4/plugins/contrib/prometheus/client_golang/v1) |  |
 | `otel` | [`contrib/go.opentelemetry.io/contrib/v0`](../factory/contrib/labstack/echo/v4/plugins/contrib/go.opentelemetry.io/contrib/v0) |  |
 | `datadog` | [`contrib/datadog/dd-trace-go/v1`](../factory/contrib/labstack/echo/v4/plugins/contrib/datadog/dd-trace-go/v1) |  |
@@ -538,7 +578,9 @@ overwritten.
 The command fails, without touching the output directory, when:
 
 - `method` is missing or unknown, or `path` is missing;
-- the same `method`+`path` is declared twice in one server, a gRPC
+- `@WebSocket` has no `path`;
+- the same `method`+`path` is declared twice in one server (a
+  `@WebSocket` counts as a `GET`), a gRPC
   `register` twice, or an MCP tool name twice;
 - an MCP tool name has a character other than letters, digits, `_`, `-` and
   `.`, or more than 128;

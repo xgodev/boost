@@ -74,6 +74,14 @@ carries an `X-Request-Id`. The spec and the UI (`localhost:8091/swagger/index.ht
 are on the docs server, whose port `configs/api.yaml` sets
 (`api.server.docs.port`): the API port exposes no doc.
 
+WebSocket, on app `api` (each line sent is a sku, each line back its stock):
+
+```console
+$ printf 'tshirt\nnope\n' | websocat ws://localhost:8080/stocks/watch
+{"sku":"tshirt","units":3}
+{"sku":"nope","message":"nope is not in stock"}
+```
+
 MCP: point any MCP client at `http://localhost:8090/mcp` (Claude Code:
 `claude mcp add --transport http stock http://localhost:8090/mcp`). The tool
 `find_stock` with `{"sku":"mug"}` answers `{"sku":"mug","units":1}`.
@@ -125,6 +133,8 @@ Every switch is a config key; the env var is the key in upper case with `_`.
 | `WORKER_FUNCTION_ADAPTER=nats` | the worker reads `order.created` from NATS (`BOOST_BOOTSTRAP_FUNCTION_ADAPTER_NATS_SUBJECTS`) |
 | `BOOST_FACTORY_ECHO_PLUGINS_PROMETHEUS_ENABLED=false` | turns one plugin of a server off; the others stay |
 | `BOOST_FACTORY_ECHO_PLUGINS_JWT_ENABLED=true` | the rest server needs `Authorization: Bearer <token>` signed by a key of `BOOST_FACTORY_ECHO_PLUGINS_JWT_JWKS__URL`, with `_ISSUER` and `_AUDIENCE`; without it `curl localhost:8080/stocks/tshirt` answers `401 {"httpStatusCode":401,"errorCode":"401","message":"missing bearer token"}`, `/health` stays open |
+| `BOOST_FACTORY_ECHO_PLUGINS_APIKEY_ENABLED=true` | the rest server takes `X-Api-Key` among `BOOST_FACTORY_ECHO_PLUGINS_APIKEY_KEYS` (`<name>:<sha256 of the key>`): without a login `curl localhost:8080/stocks/tshirt` answers `401 {"httpStatusCode":401,"errorCode":"401","message":"missing credentials"}`, with `-H 'X-Api-Key: billing-key'` (key `billing:1360cf85a9cad115d1274ab6188bd172ec443505e7be006c723e74bcacd284a0`) `{"sku":"tshirt","units":3}`; `/health` stays open |
+| `BOOST_FACTORY_ECHO_PLUGINS_PASSWORD_ENABLED=true` | email and password from `BOOST_FACTORY_ECHO_PLUGINS_PASSWORD_USERS` (`<email>:<scrypt hash>`), with `BOOST_FACTORY_ECHO_PLUGINS_SESSION_KEY` (32 bytes or more): `curl -u ana@stock.test:ana-password localhost:8080/stocks/tshirt` answers `{"sku":"tshirt","units":3}`; `curl localhost:8080/auth/methods` answers `{"methods":[{"name":"password","url":"/auth/password","form":true}]}`; `POST /auth/password` with `email`, `password` and `next` answers `303` to `next` with the `boost_session` cookie, and `GET /auth/me` with it `{"subject":"ana@stock.test","email":"ana@stock.test","method":"password"}`. On together with the api key, a request passes with either. The cookie is `Secure` unless `BOOST_FACTORY_ECHO_PLUGINS_SESSION_SECURE=false` (a browser on plain `http://localhost`). `BOOST_FACTORY_ECHO_PLUGINS_{HEADER,OIDC,SAML}_ENABLED` turn on the other methods ([docs](../../factory/contrib/labstack/echo/v4/plugins/extra/auth)) |
 | `BOOST_FACTORY_OTEL_ENDPOINT=collector:4317` | where the worker exports its traces and metrics (default `localhost:4317`): the `otel` plugin of its cloudevents `@Server` starts the OpenTelemetry providers |
 | `INTERNAL_APP_STOCKCHECK_JOB_STOCK_CHECKER_SKUS=tshirt,mug` | the skus the job checks |
 
@@ -141,6 +151,8 @@ Every switch is a config key; the env var is the key in upper case with `_`.
 | OpenAPI spec (`api/api/openapi.yaml`, UI at `localhost:8091/swagger/index.html`, `boost.factory.echo.plugins.swagger.enabled`) | `internal/app/api/rest/handler/stock/*/handler.go` | `@Request`, `@Response`, `@Param` |
 | Docs on a port of its own (`api.server.docs.port`) | `internal/pkg/server/docs/doc.go` | `@Server(name=docs, plugins=[..., swagger], docs=rest)` |
 | JWT authentication (off by default) | `internal/pkg/server/rest/doc.go` | `@Server(plugins=[..., jwt])` |
+| Login by api key, proxy header, password, OIDC or SAML, with a browser session (each off by default) | `internal/pkg/server/rest/doc.go` | `@Server(plugins=[..., apikey, header, password, oidc, saml])` |
+| WebSocket `/stocks/watch` (behind the login methods; with none on, open) | `internal/app/api/rest/handler/stock/watcher/handler.go` | `@WebSocket(path=/stocks/watch)` |
 | REST model | `internal/pkg/server/rest/model/stock.go` | -- |
 | Service middlewares (log, prometheus) | `internal/pkg/domain/service/stock/*/local/service.go` | `@Middleware` |
 | Implementation by config | `internal/pkg/datastore/stock/memory/datastore.go`, `.../reserver/local/service.go` | `@Default` |

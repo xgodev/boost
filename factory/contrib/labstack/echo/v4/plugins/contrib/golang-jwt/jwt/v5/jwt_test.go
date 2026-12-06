@@ -24,6 +24,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/xgodev/boost"
 	"github.com/xgodev/boost/factory/contrib/labstack/echo/v4"
+	"github.com/xgodev/boost/model/identity"
 	response "github.com/xgodev/boost/model/restresponse"
 	"github.com/xgodev/boost/wrapper/config"
 )
@@ -255,6 +256,26 @@ func TestMiddleware(t *testing.T) {
 			assert.Equal(t, tc.want, rec.Body.String())
 		})
 	}
+}
+
+// TestIdentity checks that a valid token leaves the caller in the context as
+// the identity every login method shares (model/identity).
+func TestIdentity(t *testing.T) {
+	rs := rsaKey(t, "rs-1")
+	srv := serve(t, NewJWTWithOptions(options(newJWKS(t, rs).URL)).Register)
+	srv.GET("/who", func(c e.Context) error {
+		id, ok := identity.FromContext(c.Request().Context())
+		if !ok {
+			return c.String(http.StatusOK, "anonymous")
+		}
+		return c.String(http.StatusOK, strings.Join([]string{id.Method, id.Subject, id.Email, id.Name, id.Claims["machine"].(string)}, "|"))
+	})
+
+	rec := call(srv, "/who", "Bearer "+sign(t, rs, valid(func(c jwtgo.MapClaims) {
+		c["email"], c["name"], c["machine"] = "ana@corp.test", "Ana", "m-7"
+	})))
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "jwt|account-42|ana@corp.test|Ana|m-7", rec.Body.String())
 }
 
 func TestUnknownKidRefreshesTheJWKSOnceThenValidates(t *testing.T) {
