@@ -360,3 +360,88 @@ func TestGenerate_NeverOverwritesAHandwrittenSpec(t *testing.T) {
 	assert.Equal(t, "openapi: 3.0.3\n", string(got))
 	assert.NoDirExists(t, filepath.Join(root, "gen"), "nothing is written")
 }
+
+// docsEntries is app api with the routes of openAPIEntries on rest, which
+// lists no swagger, and a docs server with no route that lists swagger and
+// serves the spec of rest.
+func docsEntries(docs string, extra ...annotation.Entry) []annotation.Entry {
+	entries := openAPIEntries()
+	entries[len(entries)-1] = pkgDoc("server/rest", ann("Server", "type=rest, plugins=[recover]"))
+	entries = append(entries, pkgDoc("server/docs", ann("Server", docs)))
+	return append(entries, extra...)
+}
+
+func TestGenerator_DocsServesTheSpecOfAnotherServer(t *testing.T) {
+	spec, err := newOpenAPISpec(t, docsEntries("type=rest, name=docs, plugins=[recover, swagger], docs=rest"))
+	require.NoError(t, err)
+	require.Len(t, spec.Apps, 1)
+	servers := spec.Apps[0].Servers
+	require.Len(t, servers, 2, "the docs server exists without a @REST")
+	docs, rest := servers[0], servers[1]
+	assert.Equal(t, "docs", docs.Name)
+	assert.Equal(t, KindREST, docs.Kind)
+	assert.Empty(t, docs.Routes)
+	assert.Equal(t, "rest", docs.Docs)
+	assert.Equal(t, []string{"recover", "swagger"}, docs.Builtin)
+	assert.Empty(t, rest.Docs)
+
+	g := NewGenerator(spec, testOptions("/src/app"))
+	files, err := g.Render(context.Background())
+	require.NoError(t, err)
+	api, err := g.RenderAPI()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"api/openapi.yaml"}, fileNames(api), "a server without routes writes no yaml")
+
+	docsDoor := string(files["builder/api/docs_module.go"])
+	require.NotEmpty(t, docsDoor)
+	assert.Contains(t, docsDoor, `openapi "example.com/app/gen/builder/api/openapi"`, "the docs door imports the spec")
+	assert.Contains(t, docsDoor, "openapi.Module(),")
+	assert.NotContains(t, docsDoor, "srv.Add(", "the docs server serves no route")
+	assert.NotContains(t, string(files["builder/api/rest_module.go"]), "openapi", "the rest door does not import the spec")
+
+	var fromYAML any
+	require.NoError(t, yaml.Unmarshal(api["api/openapi.yaml"], &fromYAML))
+	asJSON, err := json.Marshal(fromYAML)
+	require.NoError(t, err)
+	assert.JSONEq(t, string(asJSON), docSpec(t, files["builder/api/openapi/doc.go"]), "doc.go holds the spec of rest")
+}
+
+func TestGenerator_DocsOfItself(t *testing.T) {
+	entries := openAPIEntries()
+	entries[len(entries)-1] = pkgDoc("server/rest", ann("Server", "type=rest, plugins=[recover, swagger], docs=rest"))
+	spec, err := newOpenAPISpec(t, entries)
+	require.NoError(t, err)
+	files, err := NewGenerator(spec, testOptions("/src/app")).Render(context.Background())
+	require.NoError(t, err)
+	_, want := renderAPI(t)
+	assert.Equal(t, string(want["builder/api/openapi/doc.go"]), string(files["builder/api/openapi/doc.go"]), "docs= naming the server itself changes nothing")
+	assert.Equal(t, string(want["builder/api/rest_module.go"]), string(files["builder/api/rest_module.go"]))
+}
+
+func TestNewSpec_DocsErrors(t *testing.T) {
+	tool := decl("probe", "", "Status", toolParams, toolResults, ann("MCP", ""))
+	cases := []struct {
+		name    string
+		entries []annotation.Entry
+		is      func(error) bool
+		msg     string
+	}{
+		{"unknown server", docsEntries("type=rest, name=docs, plugins=[swagger], docs=nope"), errors.IsNotFound, "has no server nope"},
+		{"not a REST server", docsEntries("type=rest, name=docs, plugins=[swagger], docs=mcp", tool), errors.IsNotValid, "serves mcp"},
+		{"server without routes", docsEntries("type=rest, name=docs, plugins=[swagger], docs=docs"), errors.IsNotValid, "has no @REST"},
+		{"docs without swagger", docsEntries("type=rest, name=docs, plugins=[recover], docs=rest"), errors.IsNotValid, "swagger"},
+		{"docs on another type", docsEntries("type=mcp, name=docs, docs=rest"), errors.IsNotValid, "docs= applies to type=rest"},
+		{"two swagger servers", func() []annotation.Entry {
+			entries := openAPIEntries()
+			return append(entries, pkgDoc("server/docs", ann("Server", "type=rest, name=docs, plugins=[swagger], docs=rest")))
+		}(), errors.IsNotValid, "list the swagger plugin"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := newOpenAPISpec(t, c.entries)
+			require.Error(t, err)
+			assert.True(t, c.is(err), "got %v", err)
+			assert.Contains(t, err.Error(), c.msg)
+		})
+	}
+}

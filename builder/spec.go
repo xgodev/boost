@@ -60,6 +60,9 @@ type Server struct {
 	// their @Server name, in order: the ones its @Server lists or, without
 	// one, the default set of its kind. Empty when Plugins give them.
 	Builtin []string
+	// Docs is the REST server whose OpenAPI spec the swagger plugin of this
+	// server serves: docs= of its @Server, empty for the server itself.
+	Docs string
 }
 
 // Route is a @REST annotation: an HTTP method and path served by a handler,
