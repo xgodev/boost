@@ -23,6 +23,7 @@ var fileImports = map[string]string{
 	"event":       "github.com/cloudevents/sdk-go/v2/event",
 	"healthpb":    "google.golang.org/grpc/health/grpc_health_v1",
 	"mcp":         "github.com/modelcontextprotocol/go-sdk/mcp",
+	"websocket":   "github.com/coder/websocket",
 	"orders":      testModule + "/orders",
 }
 
@@ -55,6 +56,7 @@ var (
 	eventResults = []string{"*cloudevents.Event", "error"}
 	toolParams   = []string{"context.Context", "*mcp.CallToolRequest", "StockInput"}
 	toolResults  = []string{"*mcp.CallToolResult", "StockOutput", "error"}
+	socketParams = []string{"context.Context", "*websocket.Conn"}
 )
 
 // validEntries declares two REST servers, a gRPC service, two MCP servers
@@ -66,6 +68,8 @@ func validEntries() []annotation.Entry {
 		decl("orders", "", "New", nil, []string{"*Handler"}, ann("Provide", "index=0")),
 		decl("orders", "Handler", "Create", echoHandler, errResult, ann("REST", "method=post, path=/orders")),
 		decl("orders", "Handler", "Get", echoHandler, errResult, ann("REST", "method=GET, path=/orders/:id")),
+		decl("orders", "Handler", "Watch", socketParams, errResult, ann("WebSocket", "path=/orders/watch")),
+		decl("orders", "Handler", "Chat", socketParams, errResult, ann("WebSocket", "path=/orders/chat")),
 		checkStock,
 		decl("orders", "Handler", "ListHTTPOrders", toolParams, toolResults, ann("MCP", "")),
 		decl("probe", "", "Status", toolParams, toolResults, ann("MCP", "name=probe.status, server=ops")),
@@ -118,6 +122,13 @@ func TestNewSpec(t *testing.T) {
 	assert.Equal(t, KindREST, rest.Kind)
 	assert.Equal(t, []string{"POST /orders orders.Handler.Create", "GET /orders/:id orders.Handler.Get"}, routeNames(rest.Routes),
 		"routes are sorted by path, then method; the method is upper-cased")
+	require.Len(t, rest.Sockets, 2)
+	assert.Equal(t, "/orders/chat", rest.Sockets[0].Path, "sockets are sorted by path")
+	assert.Equal(t, "Chat", rest.Sockets[0].Handler.Entry.Func.Name)
+	assert.Equal(t, "/orders/watch", rest.Sockets[1].Path)
+	require.NotNil(t, rest.Sockets[0].Handler.Receiver)
+	assert.Equal(t, testModule+"/orders.New", rest.Sockets[0].Handler.Receiver.Provider.Key())
+	assert.Empty(t, admin.Sockets)
 	recv := rest.Routes[0].Handler.Receiver
 	require.NotNil(t, recv)
 	assert.Equal(t, "*Handler", recv.Type)
@@ -251,6 +262,10 @@ func TestNewSpec_Errors(t *testing.T) {
 		return decl("probe", "", "Status", params, results, a)
 	}
 	const toolSignature = "func(context.Context, *mcp.CallToolRequest, In) (*mcp.CallToolResult, Out, error)"
+	socket := func(v string) annotation.Entry {
+		return decl("chat", "", "Serve", socketParams, errResult, ann("WebSocket", v))
+	}
+	const socketSignature = "func(context.Context, *websocket.Conn) error"
 	job := func(v string) annotation.Entry {
 		return decl("sweep", "", "Run", []string{"context.Context"}, errResult, ann("Job", v))
 	}
@@ -331,6 +346,19 @@ func TestNewSpec_Errors(t *testing.T) {
 		}, errors.IsAlreadyExists, "tool status"},
 		{"mcp server used by rest", []annotation.Entry{tool(ann("MCP", "server=rest"), toolParams, toolResults), live(rest("method=GET, path=/live"))}, errors.IsNotValid, "rest"},
 		{"mcp receiver without provider", []annotation.Entry{decl("orders", "Handler", "CheckStock", toolParams, toolResults, ann("MCP", ""))}, errors.IsNotFound, "Handler"},
+		{"socket path is required", []annotation.Entry{socket("server=rest")}, errors.IsNotValid, "path is required"},
+		{"socket unknown key", []annotation.Entry{socket("path=/ws, method=GET")}, errors.IsNotValid, "method"},
+		{"socket invalid server name", []annotation.Entry{socket("path=/ws, server=Chat")}, errors.IsNotValid, "server name"},
+		{"socket params", []annotation.Entry{decl("chat", "", "Serve", []string{"context.Context"}, errResult, ann("WebSocket", "path=/ws"))}, errors.IsNotValid, socketSignature},
+		{"socket conn by value", []annotation.Entry{decl("chat", "", "Serve", []string{"context.Context", "websocket.Conn"}, errResult, ann("WebSocket", "path=/ws"))}, errors.IsNotValid, socketSignature},
+		{"socket conn of another package", []annotation.Entry{decl("chat", "", "Serve", []string{"context.Context", "*echo.Conn"}, errResult, ann("WebSocket", "path=/ws"))}, errors.IsNotValid, socketSignature},
+		{"socket context first", []annotation.Entry{decl("chat", "", "Serve", []string{"echo.Context", "*websocket.Conn"}, errResult, ann("WebSocket", "path=/ws"))}, errors.IsNotValid, socketSignature},
+		{"socket results", []annotation.Entry{decl("chat", "", "Serve", socketParams, nil, ann("WebSocket", "path=/ws"))}, errors.IsNotValid, socketSignature},
+		{"socket result not an error", []annotation.Entry{decl("chat", "", "Serve", socketParams, []string{"bool"}, ann("WebSocket", "path=/ws"))}, errors.IsNotValid, socketSignature},
+		{"socket receiver without provider", []annotation.Entry{decl("chat", "Handler", "Serve", socketParams, errResult, ann("WebSocket", "path=/ws"))}, errors.IsNotFound, "Handler"},
+		{"socket unexported handler", []annotation.Entry{decl("chat", "", "serve", socketParams, errResult, ann("WebSocket", "path=/ws"))}, errors.IsNotValid, "exported"},
+		{"socket and a GET on one path", []annotation.Entry{live(rest("method=GET, path=/live")), socket("path=/live")}, errors.IsAlreadyExists, "GET /live"},
+		{"socket on a grpc server", []annotation.Entry{grpcSvc("register=healthpb.RegisterHealthServer"), socket("path=/ws, server=grpc")}, errors.IsNotValid, "grpc"},
 		{"two functions in an app", []annotation.Entry{function("adapter=nats"), decl("events", "", "Other", eventParams, eventResults, ann("Function", "adapter=kafka"))}, errors.IsAlreadyExists, "@Function"},
 		{"unknown adapter", []annotation.Entry{function("adapter=sqs")}, errors.IsNotValid, "adapter sqs"},
 		{"missing adapter", []annotation.Entry{function("app=worker")}, errors.IsNotValid, "adapter"},
