@@ -2,3 +2,7 @@ boost:
   factory:
     zerolog:
       level: DEBUG
+api:
+  server:
+    docs:
+      port: 8091

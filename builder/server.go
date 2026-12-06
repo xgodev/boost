@@ -11,15 +11,16 @@ import (
 )
 
 // serverArgs are the arguments of
-// @Server(type=rest, name=rest, app=api, plugins=[recover, logger]).
+// @Server(type=rest, name=rest, app=api, plugins=[recover, logger], docs=rest).
 type serverArgs struct {
 	Type    string `attr:"type"`
 	Name    string `attr:"name"`
 	App     string `attr:"app"`
 	Plugins string `attr:"plugins"`
+	Docs    string `attr:"docs"`
 }
 
-var serverKeys = []string{"type", "name", "app", "plugins"}
+var serverKeys = []string{"type", "name", "app", "plugins", "docs"}
 
 // serverType is a type of @Server: a server the builder generates, the
 // package of the Plugin type it is built with and the plugins @Server lists.
@@ -112,9 +113,14 @@ var serverTypes = map[string]serverType{
 // the function of an app.
 type serverDecl struct {
 	Type    string
+	App     string
+	Name    string
 	Plugins []string
-	Where   string
-	used    bool
+	// Docs is docs= of a rest @Server: the server whose OpenAPI spec its
+	// swagger plugin serves.
+	Docs  string
+	Where string
+	used  bool
 }
 
 // serverKey keys the @Server of server name of app, or of the adapter of
@@ -169,6 +175,18 @@ func (b *specBuilder) addServer(entry annotation.Entry, ann annotation.Annotatio
 		}
 	}
 
+	if args.Docs != "" {
+		switch {
+		case args.Type != string(KindREST):
+			return errors.NotValidf("@Server on %s: docs= applies to type=rest, the servers the swagger plugin serves the OpenAPI spec on", where)
+		case !slices.Contains(plugins, swaggerPlugin):
+			return errors.NotValidf("@Server on %s: docs=%s, but plugins does not list swagger, which serves the OpenAPI spec of server %s", where, args.Docs, args.Docs)
+		}
+		if err := validateNames(ann.Name, where, app, args.Docs); err != nil {
+			return err
+		}
+	}
+
 	key := serverKey(app, name, tp)
 	if other, dup := b.servers[key]; dup {
 		what := "server " + name
@@ -177,7 +195,7 @@ func (b *specBuilder) addServer(entry annotation.Entry, ann annotation.Annotatio
 		}
 		return errors.AlreadyExistsf("@Server on %s and on %s both set the plugins of %s of app %s; keep one", other.Where, where, what, app)
 	}
-	b.servers[key] = &serverDecl{Type: args.Type, Plugins: plugins, Where: where}
+	b.servers[key] = &serverDecl{Type: args.Type, App: app, Name: name, Plugins: plugins, Docs: args.Docs, Where: where}
 	return nil
 }
 
@@ -227,6 +245,39 @@ func (b *specBuilder) functionBuiltin(app string, fn *Function) map[string][]str
 		builtin[tp.Adapter] = plugins
 	}
 	return builtin
+}
+
+// addDocsServers adds the rest servers whose @Server has docs=: they serve
+// the OpenAPI spec of another server and may have no @REST of their own.
+func (b *specBuilder) addDocsServers() {
+	for _, decl := range b.servers {
+		if decl.Docs == "" {
+			continue
+		}
+		a := b.app(decl.App)
+		if _, ok := a.servers[decl.Name]; !ok {
+			a.servers[decl.Name] = &Server{App: decl.App, Name: decl.Name, Kind: KindREST}
+		}
+	}
+}
+
+// serverDocs returns docs= of the @Server of srv, failing when it names a
+// server of the app that does not exist, is not REST or has no route.
+func (b *specBuilder) serverDocs(app App, srv Server) (string, error) {
+	decl, ok := b.servers[serverKey(srv.App, srv.Name, serverTypes[string(srv.Kind)])]
+	if !ok || decl.Docs == "" {
+		return "", nil
+	}
+	i := slices.IndexFunc(app.Servers, func(s Server) bool { return s.Name == decl.Docs })
+	switch {
+	case i < 0:
+		return "", errors.NotFoundf("@Server on %s: docs=%s, but app %s has no server %s", decl.Where, decl.Docs, srv.App, decl.Docs)
+	case app.Servers[i].Kind != KindREST:
+		return "", errors.NotValidf("@Server on %s: docs=%s, but server %s of app %s serves %s; it must be a rest server", decl.Where, decl.Docs, decl.Docs, srv.App, app.Servers[i].Kind)
+	case len(app.Servers[i].Routes) == 0:
+		return "", errors.NotValidf("@Server on %s: docs=%s, but server %s of app %s has no @REST route to document", decl.Where, decl.Docs, decl.Docs, srv.App)
+	}
+	return decl.Docs, nil
 }
 
 // unusedServer fails for the first @Server no server or adapter took: its

@@ -205,7 +205,7 @@ func (g *Generator) Render(context.Context) (map[string][]byte, error) {
 				return nil, err
 			}
 			if srv.Kind == KindREST && slices.Contains(srv.Builtin, swaggerPlugin) {
-				file, src, err := openAPIDocFile(tmpl, base, srv)
+				file, src, err := openAPIDocFile(tmpl, base, docsServer(app, srv))
 				if err != nil {
 					return nil, err
 				}
@@ -271,6 +271,17 @@ func (g *Generator) Render(context.Context) (map[string][]byte, error) {
 	}
 
 	return files, nil
+}
+
+// docsServer is the server whose OpenAPI spec the swagger plugin of srv
+// serves: the one docs= of its @Server names, or srv itself.
+func docsServer(app App, srv Server) Server {
+	for _, other := range app.Servers {
+		if srv.Docs != "" && other.Name == srv.Docs {
+			return other
+		}
+	}
+	return srv
 }
 
 // openAPIDocFile renders builder/<app>/openapi/doc.go, which registers the
@@ -346,7 +357,11 @@ func serverDoor(base string, srv Server) (doorData, error) {
 
 	switch srv.Kind {
 	case KindREST:
-		d = door(srv.App, srv.Name, fmt.Sprintf("serves the REST routes of server %s on echo.", srv.Name))
+		doc := fmt.Sprintf("serves the REST routes of server %s on echo.", srv.Name)
+		if len(srv.Routes) == 0 && srv.Docs != "" {
+			doc = fmt.Sprintf("serves the OpenAPI spec of server %s on echo.", srv.Docs)
+		}
+		d = door(srv.App, srv.Name, doc)
 		serverPkg = imps.add("boostecho", boostEchoPath)
 
 		receivers := map[string]string{} // receiver type and path -> parameter

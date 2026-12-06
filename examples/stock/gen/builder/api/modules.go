@@ -16,6 +16,7 @@ import (
 //	fxfact.NewApp(api.Modules()...).Run()
 func Modules() []fx.Option {
 	return []fx.Option{
+		DocsModule(),
 		GrpcModule(),
 		McpModule(),
 		RestModule(),

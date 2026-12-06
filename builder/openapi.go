@@ -159,7 +159,8 @@ func (g *Generator) RenderAPI() (map[string][]byte, error) {
 	files := map[string][]byte{}
 	for _, app := range g.spec.Apps {
 		for _, srv := range app.Servers {
-			if srv.Kind != KindREST {
+			// a server that only serves the spec of another has none of its own
+			if srv.Kind != KindREST || len(srv.Routes) == 0 {
 				continue
 			}
 			doc, err := newOpenAPIDoc(srv)
