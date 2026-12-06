@@ -6,7 +6,7 @@ in boost is added here in the same PR.
 
 | App | What it does |
 |---|---|
-| `api` | create, find and reserve stock on REST (`:8080`), gRPC (`:9090`) and MCP (`:8090/mcp`) |
+| `api` | create, find and reserve stock on REST (`:8080`), gRPC (`:9090`) and MCP (`:8090/mcp`); its OpenAPI spec and Swagger UI on `:8091` |
 | `worker` | reserves the item of each `order.created` CloudEvent it receives, over HTTP (`:8081`) or NATS |
 | `stock-check` | a job: logs the units of the skus it is given and exits, 1 when a sku is not in stock |
 
@@ -59,15 +59,20 @@ $ curl -XPOST localhost:8080/stocks/cap/reserve
 $ curl -XPOST localhost:8080/stocks/cap/reserve
 {"httpStatusCode":409,"errorCode":"409","message":"cap is sold out"}
 
-$ curl localhost:8080/swagger/doc.json
+$ curl localhost:8091/swagger/doc.json
 {"openapi":"3.0.3","info":{"title":"api","version":"1.0.0"},"paths":{"/stocks":{"post":{"operationId":"createStock","summary":"Creates the stock in the body.",...
+
+$ curl -o /dev/null -w '%{http_code}\n' localhost:8080/swagger/doc.json
+404
 
 $ curl localhost:8080/health
 {"status":"OK"}
 ```
 
 The create answers 201. `/metrics` serves Prometheus, and every response
-carries an `X-Request-Id`.
+carries an `X-Request-Id`. The spec and the UI (`localhost:8091/swagger/index.html`)
+are on the docs server, whose port `configs/api.yaml` sets
+(`api.server.docs.port`): the API port exposes no doc.
 
 MCP: point any MCP client at `http://localhost:8090/mcp` (Claude Code:
 `claude mcp add --transport http stock http://localhost:8090/mcp`). The tool
@@ -132,8 +137,9 @@ Every switch is a config key; the env var is the key in upper case with `_`.
 | MCP tool | `internal/app/api/mcp/handler/stock/finder/handler.go` | `@MCP` |
 | CloudEvents / NATS function | `internal/app/worker/cloudevents/handler/stock/reserver/handler.go` | `@Function(adapter=[cloudevents, nats])` |
 | Job | `internal/app/stockcheck/job/stock/checker/handler.go` | `@Job` |
-| Server plugins | `internal/pkg/server/{rest,grpc,mcp,cloudevents}/doc.go` | `@Server` |
-| OpenAPI spec (`api/api/openapi.yaml`, UI at `localhost:8080/swagger/index.html`, `boost.factory.echo.plugins.swagger.enabled`) | `internal/app/api/rest/handler/stock/*/handler.go`, `internal/pkg/server/rest/doc.go` | `@Request`, `@Response`, `@Param`, `@Server(plugins=[..., swagger])` |
+| Server plugins | `internal/pkg/server/{rest,docs,grpc,mcp,cloudevents}/doc.go` | `@Server` |
+| OpenAPI spec (`api/api/openapi.yaml`, UI at `localhost:8091/swagger/index.html`, `boost.factory.echo.plugins.swagger.enabled`) | `internal/app/api/rest/handler/stock/*/handler.go` | `@Request`, `@Response`, `@Param` |
+| Docs on a port of its own (`api.server.docs.port`) | `internal/pkg/server/docs/doc.go` | `@Server(name=docs, plugins=[..., swagger], docs=rest)` |
 | JWT authentication (off by default) | `internal/pkg/server/rest/doc.go` | `@Server(plugins=[..., jwt])` |
 | REST model | `internal/pkg/server/rest/model/stock.go` | -- |
 | Service middlewares (log, prometheus) | `internal/pkg/domain/service/stock/*/local/service.go` | `@Middleware` |

@@ -7,7 +7,6 @@ import (
 
 	"go.uber.org/fx"
 
-	openapi "github.com/xgodev/boost/examples/stock/gen/builder/api/openapi"
 	gen_creator_34324f41 "github.com/xgodev/boost/examples/stock/gen/internal/app/api/rest/handler/stock/creator"
 	gen_finder_773dc854 "github.com/xgodev/boost/examples/stock/gen/internal/app/api/rest/handler/stock/finder"
 	gen_reserver_e8b7ca47 "github.com/xgodev/boost/examples/stock/gen/internal/app/api/rest/handler/stock/reserver"
@@ -17,7 +16,6 @@ import (
 	boostecho "github.com/xgodev/boost/factory/contrib/labstack/echo/v4"
 	echojwt "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/contrib/golang-jwt/jwt/v5"
 	echoprometheus "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/contrib/prometheus/client_golang/v1"
-	echoswagger "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/contrib/swaggo/echo-swagger/v1"
 	echoerrorhandler "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/extra/error_handler"
 	echohealth "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/local/extra/health"
 	echologger "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/local/wrapper/log"
@@ -35,7 +33,6 @@ func RestModule() fx.Option {
 
 	restOnce.Do(func() {
 		options = fx.Module("api.rest",
-			openapi.Module(),
 			echofx.Module(),
 			fx.Provide(func() []boostecho.Plugin {
 				return []boostecho.Plugin{
@@ -46,7 +43,6 @@ func RestModule() fx.Option {
 					echohealth.Register,
 					echoprometheus.Register,
 					echojwt.Register,
-					echoswagger.Register,
 				}
 			}),
 			gen_creator_34324f41.NewModule(),

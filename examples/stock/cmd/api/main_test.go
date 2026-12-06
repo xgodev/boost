@@ -67,12 +67,15 @@ func serve(srv *boostecho.Server, method, target, body string) *httptest.Respons
 func TestAPI(t *testing.T) {
 	var (
 		rest    *boostecho.Server
+		docs    *boostecho.Server
 		grpcSrv *grpcserver.Server
 		mcpSrv  *mcpserver.Server
 		reserve reserver.Service
 	)
-	app := fx.New(append(api.Modules(), fx.NopLogger, fx.Populate(&rest, &grpcSrv, &mcpSrv, &reserve))...)
+	app := fx.New(append(api.Modules(), fx.NopLogger, fx.Populate(&rest, &grpcSrv, &mcpSrv, &reserve),
+		fx.Invoke(fx.Annotate(func(srv *boostecho.Server) { docs = srv }, fx.ParamTags(`name:"docs"`))))...)
 	require.NoError(t, app.Err())
+	require.NotSame(t, rest, docs, "the docs server is its own echo instance, on its own port")
 
 	t.Run("rest creates, finds and reserves", func(t *testing.T) {
 		got := serve(rest, http.MethodGet, "/stocks/tshirt", "")
@@ -126,8 +129,8 @@ func TestAPI(t *testing.T) {
 		assert.NotEmpty(t, serve(rest, http.MethodGet, "/stocks/tshirt", "").Header().Get(echo.HeaderXRequestID), "requestId")
 	})
 
-	t.Run("swagger serves the OpenAPI spec of the @REST annotations", func(t *testing.T) {
-		got := serve(rest, http.MethodGet, "/swagger/doc.json", "")
+	t.Run("docs serves the OpenAPI spec of the rest server", func(t *testing.T) {
+		got := serve(docs, http.MethodGet, "/swagger/doc.json", "")
 		require.Equal(t, http.StatusOK, got.Code)
 		var spec struct {
 			OpenAPI string                               `json:"openapi"`
@@ -138,7 +141,11 @@ func TestAPI(t *testing.T) {
 		assert.Equal(t, "createStock", spec.Paths["/stocks"]["post"]["operationId"])
 		assert.Equal(t, "findStock", spec.Paths["/stocks/{sku}"]["get"]["operationId"])
 		assert.Equal(t, "reserveStock", spec.Paths["/stocks/{sku}/reserve"]["post"]["operationId"])
-		assert.Equal(t, http.StatusOK, serve(rest, http.MethodGet, "/swagger/index.html", "").Code, "the swagger UI")
+		assert.Equal(t, http.StatusOK, serve(docs, http.MethodGet, "/swagger/index.html", "").Code, "the swagger UI")
+
+		assert.Equal(t, http.StatusNotFound, serve(rest, http.MethodGet, "/swagger/doc.json", "").Code, "the API port exposes no doc")
+		assert.Equal(t, http.StatusNotFound, serve(rest, http.MethodGet, "/swagger/index.html", "").Code)
+		assert.Equal(t, http.StatusNotFound, serve(docs, http.MethodGet, "/stocks/tshirt", "").Code, "the docs port serves no route")
 	})
 
 	t.Run("the services run in their middlewares", func(t *testing.T) {

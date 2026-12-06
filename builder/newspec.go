@@ -494,6 +494,7 @@ func checkDecl(entry annotation.Entry, ann string) error {
 // spec sorts what was collected into the Spec.
 func (b *specBuilder) spec() (*Spec, error) {
 	spec := &Spec{}
+	b.addDocsServers()
 	for _, name := range sortedNames(b.apps) {
 		a := b.apps[name]
 		if err := a.checkJob(name); err != nil {
@@ -521,6 +522,13 @@ func (b *specBuilder) spec() (*Spec, error) {
 				return nil, err
 			}
 			app.Servers = append(app.Servers, srv)
+		}
+		for i := range app.Servers {
+			docs, err := b.serverDocs(app, app.Servers[i])
+			if err != nil {
+				return nil, err
+			}
+			app.Servers[i].Docs = docs
 		}
 		if err := checkSwagger(app); err != nil {
 			return nil, err
