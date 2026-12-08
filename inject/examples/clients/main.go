@@ -1,6 +1,6 @@
 // Command clients wires a NATS connection, a Pub/Sub client, gocql sessions
-// of both drivers, a Bigtable client and a BigQuery client that inject builds
-// from @Inject, and stops them with the app.
+// of both drivers, a Bigtable client, a BigQuery client and a Cloud Monitoring metric client
+// that inject builds from @Inject, and stops them with the app.
 //
 // Regenerate the modules in gen/ with:
 //
@@ -19,6 +19,7 @@ import (
 	"github.com/xgodev/boost/inject/examples/clients/history"
 	"github.com/xgodev/boost/inject/examples/clients/ledger"
 	"github.com/xgodev/boost/inject/examples/clients/orders"
+	"github.com/xgodev/boost/inject/examples/clients/queues"
 	"github.com/xgodev/boost/inject/examples/clients/store"
 	"github.com/xgodev/boost/wrapper/log"
 	"go.uber.org/fx"
@@ -34,7 +35,8 @@ func main() {
 	var ledgerCluster *ledger.Cluster
 	var prices *catalog.Prices
 	var sales *history.Reader
-	app := fx.New(gen.Module(), fx.Populate(&publisher, &topics, &cluster, &ledgerCluster, &prices, &sales), fx.NopLogger)
+	var metrics *queues.Metrics
+	app := fx.New(gen.Module(), fx.Populate(&publisher, &topics, &cluster, &ledgerCluster, &prices, &sales, &metrics), fx.NopLogger)
 	if err := app.Start(ctx); err != nil {
 		log.Fatalf("%v", err)
 	}
@@ -60,6 +62,11 @@ func main() {
 		log.Errorf("%v", err)
 	} else {
 		log.Infof("bigquery dataset %s", name)
+	}
+	if backlog, err := metrics.Backlog(ctx, "example", "orders"); err != nil {
+		log.Errorf("%v", err)
+	} else {
+		log.Infof("orders backlog %d", backlog)
 	}
 
 	// Stop closes the connection, the clients and the sessions.
