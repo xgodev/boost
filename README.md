@@ -27,7 +27,7 @@ Boot, config, logs, 58 factories, middleware, health and code generation in one 
 go get github.com/xgodev/boost
 ```
 
-| 58 | 46 | 108 | 221 |
+| 58 | 46 | 113 | 221 |
 |:---:|:---:|:---:|:---:|
 | factories | libraries | plugins | releases since 2024 |
 
@@ -739,7 +739,7 @@ srv.GET("/stock/:sku", Get)
 srv.Serve(ctx)
 ```
 
-**58** factories · **46** upstream libraries · **108** plugins
+**58** factories · **46** upstream libraries · **113** plugins
 
 ### Plugins
 
@@ -748,7 +748,12 @@ srv.Serve(ctx)
 Behaviour you opt into per factory, applied in the order you list it.
 
 `cors` `requestid` `gzip` `log` `health` `recover` `bodylimit` `prometheus`
-`otel` `datadog` `swaggo` `semaphore` `jwt`
+`otel` `datadog` `swaggo` `semaphore` `jwt` `apikey` `header` `password`
+`oidc` `saml`
+
+Login in any form, by config: `apikey`, `header`, `password`, `oidc`, `saml`
+and `jwt` put one identity in the context, and an interactive login keeps a
+signed browser session ([docs](factory/contrib/labstack/echo/v4/plugins/extra/auth/README.md)).
 
 ### Wrappers
 
@@ -822,6 +827,7 @@ the app modules and main.
 | | |
 |---|---|
 | `@REST` | echo route |
+| `@WebSocket` | WebSocket route on echo |
 | `@Request` · `@Response` · `@Param` | OpenAPI spec · Swagger UI |
 | `@GRPC` | gRPC service |
 | `@Function` | azure functions · cloudevents · kafka · kafka-go · lambda · nats · pubsub |
@@ -940,7 +946,7 @@ same or get better, never worse.
 
  require (
 -	github.com/xgodev/boost v1.1.1
-+	github.com/xgodev/boost v1.13.0
++	github.com/xgodev/boost v1.14.0
  )
 ```
 
@@ -951,7 +957,7 @@ ok  github.com/acme/shop/...
 
 1 line changed in go.mod, **0 lines changed in your code**.
 
-Releases: 2024-07 → `v1.1.0` → `v1.1.1` → **`v1.13.0`**
+Releases: 2024-07 → `v1.1.0` → `v1.1.1` → **`v1.14.0`**
 ([all releases](https://github.com/xgodev/boost/releases)).
 
 ## There's a factory for that.

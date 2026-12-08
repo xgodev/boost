@@ -20,6 +20,14 @@ type Options struct {
 	SessionIncrement    int
 	MinSessions         int
 	MaxSessionsPerShard int
+	// StandaloneConnection opens a standalone connection per *sql.DB
+	// connection instead of using the godror session pool (default false).
+	StandaloneConnection bool
+	// MaxOpenConns, MaxIdleConns and ConnMaxIdleTime are applied on the
+	// returned *sql.DB (SetMaxOpenConns, SetMaxIdleConns, SetConnMaxIdleTime).
+	MaxOpenConns    int
+	MaxIdleConns    int
+	ConnMaxIdleTime time.Duration
 }
 
 // NewOptions returns options from config file or environment vars.

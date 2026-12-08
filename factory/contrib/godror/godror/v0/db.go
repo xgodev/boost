@@ -3,6 +3,7 @@ package godror
 import (
 	"context"
 	"database/sql"
+
 	"github.com/godror/godror"
 	sqll "github.com/xgodev/boost/factory/core/database/sql"
 	"github.com/xgodev/boost/factory/core/time"
@@ -18,11 +19,11 @@ func NewDBWithConfigPath(ctx context.Context, path string, plugins ...sqll.Plugi
 	return NewDBWithOptions(ctx, opts, plugins...)
 }
 
-// NewDBWithOptions returns a new sql DB with options.
-func NewDBWithOptions(ctx context.Context, o *Options, plugins ...sqll.Plugin) (db *sql.DB, err error) {
-
-	logger := log.FromContext(ctx)
-
+// connectionParams builds the godror connection params from the options.
+// It uses the godror session pool unless StandaloneConnection is set: a
+// standalone connection is created one at a time behind a global lock in
+// godror, which serializes every new connection under concurrency.
+func connectionParams(o *Options) godror.ConnectionParams {
 	var params godror.ConnectionParams
 	params.ConnectString = o.ConnectString
 	if o.Username != "" && o.Password != "" {
@@ -36,16 +37,35 @@ func NewDBWithOptions(ctx context.Context, o *Options, plugins ...sqll.Plugin) (
 	params.Timezone = time.Location()
 	params.WaitTimeout = o.WaitTimeout
 	params.SessionIncrement = o.SessionIncrement
-	// params.SetSessionParamOnInit("NLS_NUMERIC_CHARACTERS", ",.")
-	// params.SetSessionParamOnInit("NLS_LANGUAGE", "FRENCH")
+	params.StandaloneConnection = sql.NullBool{Valid: true, Bool: o.StandaloneConnection}
+	return params
+}
 
-	connector := godror.NewConnector(params)
-
+// sqlOptions returns the database/sql options with the pool options of the
+// godror factory (maxOpenConns, maxIdleConns, connMaxIdleTime and ping).
+func sqlOptions(o *Options) (*sqll.Options, error) {
 	sqlOpts, err := sqll.NewOptions()
 	if err != nil {
 		return nil, err
 	}
+	sqlOpts.MaxOpenConns = o.MaxOpenConns
+	sqlOpts.MaxIdletime = o.MaxIdleConns
+	sqlOpts.ConnMaxIdletime = o.ConnMaxIdleTime
 	sqlOpts.SkipPing = !o.Ping
+	return sqlOpts, nil
+}
+
+// NewDBWithOptions returns a new sql DB with options.
+func NewDBWithOptions(ctx context.Context, o *Options, plugins ...sqll.Plugin) (db *sql.DB, err error) {
+
+	logger := log.FromContext(ctx)
+
+	connector := godror.NewConnector(connectionParams(o))
+
+	sqlOpts, err := sqlOptions(o)
+	if err != nil {
+		return nil, err
+	}
 
 	db, err = sqll.NewDBWithOptions(ctx, connector, sqlOpts, plugins...)
 	if err != nil {

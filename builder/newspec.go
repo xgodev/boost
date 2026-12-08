@@ -62,6 +62,8 @@ func NewSpec(entries []annotation.Entry, g *graph.Graph[inject.Component], load 
 				err = b.addServer(entry, ann)
 			case "REST":
 				err = b.addRoute(entry, ann)
+			case "WebSocket":
+				err = b.addSocket(entry, ann)
 			case "GRPC":
 				err = b.addService(entry, ann)
 			case "MCP":
@@ -193,6 +195,44 @@ func (b *specBuilder) addRoute(entry annotation.Entry, ann annotation.Annotation
 	}
 	srv.Routes = append(srv.Routes, Route{Method: method, Path: args.Path, Handler: handler, ID: args.ID, Tags: tags,
 		Summary: summary(entry.Header), Description: entry.Header.Description, Params: pathParams})
+	return nil
+}
+
+func (b *specBuilder) addSocket(entry annotation.Entry, ann annotation.Annotation) error {
+	where := declName(entry)
+	var args websocketArgs
+	if err := decode(ann, where, websocketKeys, &args); err != nil {
+		return err
+	}
+	if args.Path == "" {
+		return errors.NotValidf("@WebSocket on %s: path is required", where)
+	}
+
+	app, server := orDefault(args.App, defaultApp), orDefault(args.Server, defaultRESTServer)
+	if err := validateNames(ann.Name, where, app, server); err != nil {
+		return err
+	}
+
+	handler, err := b.handler(entry, ann.Name)
+	if err != nil {
+		return err
+	}
+	params, results := entry.Func.Parameters, entry.Func.Results
+	if len(params) != 2 || !isType(entry, params[0].Type, typeRef{Path: "context", Name: "Context"}) ||
+		!isPointer(entry, params[1].Type, typeRef{Path: websocketPath, Name: "Conn"}) ||
+		len(results) != 1 || results[0].Type != "error" {
+		return errors.NotValidf("@WebSocket on %s: the handler must be func(context.Context, *websocket.Conn) error, websocket being github.com/coder/websocket", where)
+	}
+
+	srv, err := b.server(app, server, KindREST, ann.Name, where)
+	if err != nil {
+		return err
+	}
+	// the handshake is a GET: a @REST GET on the same path is the same route
+	if err := b.serve(app, server, "GET "+args.Path, ann.Name, where); err != nil {
+		return err
+	}
+	srv.Sockets = append(srv.Sockets, Socket{Path: args.Path, Handler: handler})
 	return nil
 }
 
@@ -509,6 +549,7 @@ func (b *specBuilder) spec() (*Spec, error) {
 				}
 				return srv.Routes[i].Method < srv.Routes[j].Method
 			})
+			sort.SliceStable(srv.Sockets, func(i, j int) bool { return srv.Sockets[i].Path < srv.Sockets[j].Path })
 			sort.SliceStable(srv.Services, func(i, j int) bool {
 				return srv.Services[i].Provider.Key()+srv.Services[i].Register < srv.Services[j].Provider.Key()+srv.Services[j].Register
 			})

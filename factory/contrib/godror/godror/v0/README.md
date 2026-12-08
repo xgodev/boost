@@ -34,8 +34,33 @@ In a builder app, `@Inject(index=N, drivers=[godror])` builds it (see
 | `boost.factory.godror.sessionIncrement` | `1` | session increment |
 | `boost.factory.godror.maxSessionsPerShard` | `0` | maximum sessions per shard |
 | `boost.factory.godror.ping` | `true` | pings the database while building the `*sql.DB`; `false` skips it (see [Ping](#ping)) |
+| `boost.factory.godror.standaloneConnection` | `false` | `true` opens a standalone connection per `*sql.DB` connection instead of using the godror session pool (see [Session pool](#session-pool)) |
+| `boost.factory.godror.maxOpenConns` | `0` | `db.SetMaxOpenConns`; `0` is unlimited |
+| `boost.factory.godror.maxIdleConns` | `100` | `db.SetMaxIdleConns` |
+| `boost.factory.godror.connMaxIdleTime` | `5m` | `db.SetConnMaxIdleTime`; `0` keeps idle connections forever |
 
-The pool keys of `database/sql` stay under `boost.factory.sql`.
+`maxOpenConns`, `maxIdleConns` and `connMaxIdleTime` replace, for this
+factory, the same keys of `database/sql` under `boost.factory.sql`.
+
+### Session pool
+
+By default the factory uses the godror session pool
+(`StandaloneConnection=false`), so `maxSessions`, `minSessions`,
+`sessionIncrement` and `waitTimeout` take effect. godror creates standalone
+connections one at a time behind a global lock: with
+`standaloneConnection=true` and many concurrent queries, every new connection
+waits for that lock.
+
+`*sql.DB` keeps up to `maxIdleConns` idle connections (`database/sql`
+defaults to 2, which closes connections after use under any real
+concurrency) and closes the ones idle for more than `connMaxIdleTime`, so a
+connection killed by a network drop is not reused forever
+(`ORA-03113` / `DPI-1080: connection was closed`).
+
+```
+BOOST_FACTORY_GODROR_CLIENTS_GOLD_MAX__OPEN__CONNS=50
+BOOST_FACTORY_GODROR_CLIENTS_GOLD_CONN__MAX__IDLE__TIME=2m
+```
 
 ### Ping
 

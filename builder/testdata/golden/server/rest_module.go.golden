@@ -12,6 +12,7 @@ import (
 	boostecho "github.com/xgodev/boost/factory/contrib/labstack/echo/v4"
 	echoprometheus "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/contrib/prometheus/client_golang/v1"
 	echorecover "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/plugins/native/recover"
+	boostwebsocket "github.com/xgodev/boost/factory/contrib/labstack/echo/v4/websocket"
 	echofx "github.com/xgodev/boost/fx/modules/factory/contrib/labstack/echo/v4"
 )
 
@@ -32,9 +33,16 @@ func RestModule() fx.Option {
 				}
 			}),
 			gen_orders_c30ecd34.NewModule(),
-			fx.Invoke(func(srv *boostecho.Server, h0 *src_orders_c30ecd34.Handler) {
+			fx.Invoke(func(srv *boostecho.Server, h0 *src_orders_c30ecd34.Handler) error {
 				srv.Add("POST", "/orders", h0.Create)
 				srv.Add("GET", "/orders/:id", h0.Get)
+				if err := boostwebsocket.Handle(srv, "/orders/chat", h0.Chat); err != nil {
+					return err
+				}
+				if err := boostwebsocket.Handle(srv, "/orders/watch", h0.Watch); err != nil {
+					return err
+				}
+				return nil
 			}),
 		)
 	})

@@ -31,24 +31,25 @@ const outputDir = "builder"
 
 // Import paths and aliases of the boost packages the generated doors use.
 const (
-	contextPath       = "context"
-	boostEchoPath     = "github.com/xgodev/boost/factory/contrib/labstack/echo/v4"
-	echoFxPath        = "github.com/xgodev/boost/fx/modules/factory/contrib/labstack/echo/v4"
-	grpcServerPath    = "github.com/xgodev/boost/factory/contrib/google.golang.org/grpc/v1/server"
-	grpcFxPath        = "github.com/xgodev/boost/fx/modules/factory/contrib/google.golang.org/grpc/v1/server"
-	mcpServerPath     = "github.com/xgodev/boost/factory/contrib/modelcontextprotocol/go-sdk/v1/server"
-	mcpFxPath         = "github.com/xgodev/boost/fx/modules/factory/contrib/modelcontextprotocol/go-sdk/v1/server"
-	multiserverPath   = "github.com/xgodev/boost/extra/multiserver"
-	multiserverFxPath = "github.com/xgodev/boost/fx/modules/extra/multiserver"
-	contextFxPath     = "github.com/xgodev/boost/fx/modules/core/context"
-	functionPath      = "github.com/xgodev/boost/bootstrap/function"
-	functionFxPath    = "github.com/xgodev/boost/fx/modules/bootstrap/function"
-	jobPath           = "github.com/xgodev/boost/bootstrap/job"
-	jobFxPath         = "github.com/xgodev/boost/fx/modules/bootstrap/job"
-	publisherPath     = "github.com/xgodev/boost/wrapper/publisher"
-	wrapperConfigPath = "github.com/xgodev/boost/wrapper/config"
-	errorsPath        = "github.com/xgodev/boost/model/errors"
-	otelFxPath        = "github.com/xgodev/boost/fx/modules/factory/contrib/go.opentelemetry.io/otel/v1"
+	contextPath        = "context"
+	boostEchoPath      = "github.com/xgodev/boost/factory/contrib/labstack/echo/v4"
+	boostWebSocketPath = boostEchoPath + "/websocket"
+	echoFxPath         = "github.com/xgodev/boost/fx/modules/factory/contrib/labstack/echo/v4"
+	grpcServerPath     = "github.com/xgodev/boost/factory/contrib/google.golang.org/grpc/v1/server"
+	grpcFxPath         = "github.com/xgodev/boost/fx/modules/factory/contrib/google.golang.org/grpc/v1/server"
+	mcpServerPath      = "github.com/xgodev/boost/factory/contrib/modelcontextprotocol/go-sdk/v1/server"
+	mcpFxPath          = "github.com/xgodev/boost/fx/modules/factory/contrib/modelcontextprotocol/go-sdk/v1/server"
+	multiserverPath    = "github.com/xgodev/boost/extra/multiserver"
+	multiserverFxPath  = "github.com/xgodev/boost/fx/modules/extra/multiserver"
+	contextFxPath      = "github.com/xgodev/boost/fx/modules/core/context"
+	functionPath       = "github.com/xgodev/boost/bootstrap/function"
+	functionFxPath     = "github.com/xgodev/boost/fx/modules/bootstrap/function"
+	jobPath            = "github.com/xgodev/boost/bootstrap/job"
+	jobFxPath          = "github.com/xgodev/boost/fx/modules/bootstrap/job"
+	publisherPath      = "github.com/xgodev/boost/wrapper/publisher"
+	wrapperConfigPath  = "github.com/xgodev/boost/wrapper/config"
+	errorsPath         = "github.com/xgodev/boost/model/errors"
+	otelFxPath         = "github.com/xgodev/boost/fx/modules/factory/contrib/go.opentelemetry.io/otel/v1"
 )
 
 // otelPlugin is the plugin, in every server type that has one, that reports
@@ -342,6 +343,7 @@ func serverDoor(base string, srv Server) (doorData, error) {
 		params    []string
 		body      []string
 		modules   []string
+		result    string // the result of the invoked function: " error" when it can fail
 	)
 
 	include := func(entry inject.Component) {
@@ -358,7 +360,7 @@ func serverDoor(base string, srv Server) (doorData, error) {
 	switch srv.Kind {
 	case KindREST:
 		doc := fmt.Sprintf("serves the REST routes of server %s on echo.", srv.Name)
-		if len(srv.Routes) == 0 && srv.Docs != "" {
+		if len(srv.Routes) == 0 && len(srv.Sockets) == 0 && srv.Docs != "" {
 			doc = fmt.Sprintf("serves the OpenAPI spec of server %s on echo.", srv.Docs)
 		}
 		d = door(srv.App, srv.Name, doc)
@@ -371,6 +373,18 @@ func serverDoor(base string, srv Server) (doorData, error) {
 				return doorData{}, err
 			}
 			body = append(body, fmt.Sprintf("srv.Add(%q, %q, %s)", route.Method, route.Path, fn))
+		}
+		if len(srv.Sockets) > 0 {
+			wsPkg := imps.add("boostwebsocket", boostWebSocketPath)
+			for _, socket := range srv.Sockets {
+				fn, err := handlerFunc(imps, socket.Handler, receivers, &params, include)
+				if err != nil {
+					return doorData{}, err
+				}
+				body = append(body, fmt.Sprintf("if err := %s.Handle(srv, %q, %s); err != nil {\nreturn err\n}", wsPkg, socket.Path, fn))
+			}
+			body = append(body, "return nil")
+			result = " error"
 		}
 	case KindGRPC:
 		d = door(srv.App, srv.Name, fmt.Sprintf("serves the gRPC services of server %s.", srv.Name))
@@ -424,7 +438,7 @@ func serverDoor(base string, srv Server) (doorData, error) {
 		builtin = builtinOption(imps, string(srv.Kind), srv.Builtin, name)
 	}
 
-	invoke := "func(srv *" + serverPkg + ".Server" + joinPrefixed(params) + ") {\n" + strings.Join(body, "\n") + "\n}"
+	invoke := "func(srv *" + serverPkg + ".Server" + joinPrefixed(params) + ")" + result + " {\n" + strings.Join(body, "\n") + "\n}"
 	if slices.Contains(srv.Builtin, otelPlugin) {
 		d.Options = append(d.Options, otelModule(imps))
 	}

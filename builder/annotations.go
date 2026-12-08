@@ -40,6 +40,13 @@ type restArgs struct {
 	Tags   string `attr:"tags"`
 }
 
+// websocketArgs are the arguments of @WebSocket(path=/chat, server=rest, app=api).
+type websocketArgs struct {
+	Path   string `attr:"path"`
+	Server string `attr:"server"`
+	App    string `attr:"app"`
+}
+
 // grpcArgs are the arguments of @GRPC(register=pb.RegisterXServer, server=grpc, app=api).
 type grpcArgs struct {
 	Register string `attr:"register"`
@@ -142,11 +149,12 @@ var (
 		},
 	}
 
-	restKeys     = []string{"method", "path", "server", "app", "id", "tags"}
-	grpcKeys     = []string{"register", "server", "app"}
-	mcpKeys      = []string{"name", "server", "app"}
-	functionKeys = []string{"adapter", "app", "middlewares", "client"}
-	jobKeys      = []string{"app"}
+	restKeys      = []string{"method", "path", "server", "app", "id", "tags"}
+	websocketKeys = []string{"path", "server", "app"}
+	grpcKeys      = []string{"register", "server", "app"}
+	mcpKeys       = []string{"name", "server", "app"}
+	functionKeys  = []string{"adapter", "app", "middlewares", "client"}
+	jobKeys       = []string{"app"}
 
 	// clientName is the form of the client of @Function: inject's client
 	// names, reached from an environment variable.
