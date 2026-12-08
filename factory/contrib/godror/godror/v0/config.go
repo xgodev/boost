@@ -6,19 +6,23 @@ import (
 )
 
 const (
-	root                = "boost.factory.godror"
-	connectString       = ".connectString"
-	pu                  = ".username"
-	pp                  = ".password"
-	maxLifetime         = ".maxLifetime"
-	sessionTimeout      = ".sessionTimeout"
-	waitTimeout         = ".waitTimeout"
-	maxSessions         = ".maxSessions"
-	minSessions         = ".minSessions"
-	maxSessionsPerShard = ".maxSessionsPerShard"
-	sessionIncrement    = ".sessionIncrement"
-	ping                = ".ping"
-	PluginsRoot         = root + ".plugins"
+	root                 = "boost.factory.godror"
+	connectString        = ".connectString"
+	pu                   = ".username"
+	pp                   = ".password"
+	maxLifetime          = ".maxLifetime"
+	sessionTimeout       = ".sessionTimeout"
+	waitTimeout          = ".waitTimeout"
+	maxSessions          = ".maxSessions"
+	minSessions          = ".minSessions"
+	maxSessionsPerShard  = ".maxSessionsPerShard"
+	sessionIncrement     = ".sessionIncrement"
+	ping                 = ".ping"
+	standaloneConnection = ".standaloneConnection"
+	maxOpenConns         = ".maxOpenConns"
+	maxIdleConns         = ".maxIdleConns"
+	connMaxIdleTime      = ".connMaxIdleTime"
+	PluginsRoot          = root + ".plugins"
 )
 
 func init() {
@@ -37,4 +41,8 @@ func ConfigAdd(path string) {
 	config.Add(path+sessionIncrement, 1, "sets the session increment")
 	config.Add(path+maxSessionsPerShard, 0, "sets the max sessions per shard")
 	config.Add(path+ping, true, "pings the database while building the *sql.DB; false defers the first connection (and its error) to the first query")
+	config.Add(path+standaloneConnection, false, "uses a standalone connection per *sql.DB connection instead of the godror session pool")
+	config.Add(path+maxOpenConns, 0, "sets the maximum number of open connections of the *sql.DB; 0 is unlimited")
+	config.Add(path+maxIdleConns, 100, "sets the maximum number of idle connections kept by the *sql.DB")
+	config.Add(path+connMaxIdleTime, 5*time.Minute, "sets the maximum time a connection may stay idle before the *sql.DB closes it; 0 keeps it forever")
 }
