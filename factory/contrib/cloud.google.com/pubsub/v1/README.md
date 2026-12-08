@@ -117,35 +117,12 @@ defer client.Close()
 
 ## Configuration Parameters
 
-The Pub/Sub factory uses a combination of API options and gRPC options for configuration.
+All keys live under `boost.factory.gcp.pubsub`.
 
-### API Options
-
-| Parameter | Description | Default |
-|-----------|-------------|---------|
-| `apiOptions.projectID` | Google Cloud project ID | From environment or application default credentials |
-| `apiOptions.credentialsFile` | Path to service account credentials file | "" (uses application default credentials) |
-| `apiOptions.audience` | Target audience for authentication | "" |
-| `apiOptions.quotaProject` | Project for quota and billing | "" |
-| `apiOptions.requestReason` | Reason for the request (for auditing) | "" |
-| `apiOptions.scopes` | OAuth scopes for authentication | Default Pub/Sub scopes |
-| `apiOptions.endpoint` | API endpoint override | "" (uses default endpoint) |
-
-### gRPC Options
-
-| Parameter | Description | Default |
-|-----------|-------------|---------|
-| `grpcOptions.maxRecvMsgSize` | Maximum message size client can receive | 4 MB |
-| `grpcOptions.maxSendMsgSize` | Maximum message size client can send | 4 MB |
-| `grpcOptions.keepaliveTime` | After this duration of no activity, ping server to check if connection is alive | 10s |
-| `grpcOptions.keepaliveTimeout` | Time to wait for ping ack before considering connection dead | 20s |
-| `grpcOptions.keepalivePermitWithoutStream` | Allow pings even without active streams | true |
-| `grpcOptions.initialWindowSize` | Initial window size for stream flow control | 0 (system default) |
-| `grpcOptions.initialConnWindowSize` | Initial window size for connection flow control | 0 (system default) |
-| `grpcOptions.maxRetryRPCBufferSize` | Maximum buffer size for retry RPCs | 0 (system default) |
-| `grpcOptions.maxConnectionIdle` | Maximum time a connection can be idle | 0 (infinite) |
-| `grpcOptions.maxConnectionAge` | Maximum age of a connection | 0 (infinite) |
-| `grpcOptions.maxConnectionAgeGrace` | Grace period after max connection age | 0 (infinite) |
+| Key | Description | Default |
+|---|---|---|
+| `apiOptions.*` | project, credentials, endpoint, emulator, scopes ([`api/v0`](../../api/v0)) | application default credentials |
+| `grpcOptions.*` | TLS ([`grpc/v1`](../../grpc/v1)) | the client's own |
 
 ## Integration with Other Boost Components
 

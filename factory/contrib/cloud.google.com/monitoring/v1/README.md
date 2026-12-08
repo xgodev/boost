@@ -131,7 +131,8 @@ or `boost.factory.gcp.monitoring.clients.<name>` for a named client.
 | `apiOptions.endpoint` | override the API endpoint | empty |
 | `apiOptions.useEmulator` | dial `emulatorHost` without TLS or credentials | `false` |
 | `apiOptions.emulatorHost` | host of the emulator or fake server | empty |
-| `grpcOptions.*` | shared gRPC dial options (`factory/contrib/cloud.google.com/grpc/v1`) | |
+| `apiOptions.userAgent`, `apiOptions.scopes` | see [`api/v0`](../../api/v0) | |
+| `grpcOptions.*` | TLS ([`grpc/v1`](../../grpc/v1)) | the client's own |
 
 ## References
 

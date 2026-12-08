@@ -115,8 +115,8 @@ All keys live under `boost.factory.gcp.pubsub`.
 |---|---|---|
 | `version` | Pub/Sub version the fx modules use: `v1` or `v2` | `v2` |
 | `otel.enabled` | gRPC OpenTelemetry traces/metrics and Pub/Sub tracing | `true` |
-| `apiOptions.*` | project, credentials, endpoint, scopes ([`api/v0`](../../api/v0)) | application default credentials |
-| `grpcOptions.*` | message sizes, keepalive, windows ([`grpc/v1`](../../grpc/v1)) | gRPC defaults |
+| `apiOptions.*` | project, credentials, endpoint, emulator, scopes ([`api/v0`](../../api/v0)) | application default credentials |
+| `grpcOptions.*` | TLS ([`grpc/v1`](../../grpc/v1)) | the client's own |
 
 ## Example: Publishing and Subscribing
 
@@ -191,7 +191,7 @@ func main() {
 
 ## Best Practices
 
-1. **Project ID**: set `apiOptions.projectID` in production
+1. **Project ID**: set `apiOptions.projectId` in production
 2. **Authentication**: service account with the minimum Pub/Sub roles
 3. **Stop publishers**: `Publisher.Stop()` flushes pending messages
 4. **Ack deadline**: match it to the processing time of a message
