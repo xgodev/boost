@@ -15,16 +15,17 @@ import (
 )
 
 const (
-	restyPath    = "github.com/go-resty/resty/v2"
-	redisPath    = "github.com/redis/go-redis/v9"
-	mongoPath    = "github.com/xgodev/boost/factory/contrib/go.mongodb.org/mongo-driver/v2"
-	natsPath     = "github.com/nats-io/nats.go"
-	pubsubPath   = "cloud.google.com/go/pubsub/v2"
-	bigtablePath = "cloud.google.com/go/bigtable"
-	bigqueryPath = "cloud.google.com/go/bigquery"
-	gocqlPath    = "github.com/gocql/gocql"
-	gocql2Path   = "github.com/apache/cassandra-gocql-driver/v2"
-	sqlDBKey     = "database/sql.DB"
+	restyPath      = "github.com/go-resty/resty/v2"
+	redisPath      = "github.com/redis/go-redis/v9"
+	mongoPath      = "github.com/xgodev/boost/factory/contrib/go.mongodb.org/mongo-driver/v2"
+	natsPath       = "github.com/nats-io/nats.go"
+	pubsubPath     = "cloud.google.com/go/pubsub/v2"
+	bigtablePath   = "cloud.google.com/go/bigtable"
+	bigqueryPath   = "cloud.google.com/go/bigquery"
+	monitoringPath = "cloud.google.com/go/monitoring/apiv3/v2"
+	gocqlPath      = "github.com/gocql/gocql"
+	gocql2Path     = "github.com/apache/cassandra-gocql-driver/v2"
+	sqlDBKey       = "database/sql.DB"
 )
 
 func TestClientFactory(t *testing.T) {
@@ -53,6 +54,9 @@ func TestClientFactory(t *testing.T) {
 		{name: "bigquery", imports: map[string]string{"bigquery": bigqueryPath}, tp: "*bigquery.Client", wantFound: true,
 			wantBuild: "github.com/xgodev/boost/factory/contrib/cloud.google.com/bigquery/v1.NewClientWithConfigPath"},
 		{name: "bigquery dataset", imports: map[string]string{"bigquery": bigqueryPath}, tp: "*bigquery.Dataset"},
+		{name: "monitoring metric client", imports: map[string]string{"monitoring": monitoringPath}, tp: "*monitoring.MetricClient", wantFound: true,
+			wantBuild: "github.com/xgodev/boost/factory/contrib/cloud.google.com/monitoring/v1.NewClientWithConfigPath"},
+		{name: "monitoring alert client", imports: map[string]string{"monitoring": monitoringPath}, tp: "*monitoring.AlertPolicyClient"},
 		{name: "gocql", imports: map[string]string{"gocql": gocqlPath}, tp: "*gocql.Session", wantFound: true,
 			wantBuild: "github.com/xgodev/boost/factory/contrib/gocql/gocql/v1.NewSessionWithConfigPath"},
 		{name: "gocql v2", imports: map[string]string{"gocql": gocql2Path}, tp: "*gocql.Session", wantFound: true,
@@ -96,6 +100,9 @@ func TestClientFactories_PluginNames(t *testing.T) {
 	assert.Equal(t, []string{"datadog", "log", "prometheus"}, clientFactories[bigqueryPath+".Client"].PluginNames())
 	assert.Equal(t, "boost.factory.gcp.bigquery", clientFactories[bigqueryPath+".Client"].Root)
 	assert.True(t, clientFactories[bigqueryPath+".Client"].Close, "the module closes the bigquery client when the app stops")
+	assert.Equal(t, []string{"datadog", "log", "prometheus"}, clientFactories[monitoringPath+".MetricClient"].PluginNames())
+	assert.Equal(t, "boost.factory.gcp.monitoring", clientFactories[monitoringPath+".MetricClient"].Root)
+	assert.True(t, clientFactories[monitoringPath+".MetricClient"].Close, "the module closes the monitoring client when the app stops")
 	for _, key := range []string{
 		mongoPath + ".Conn",
 		"github.com/xgodev/boost/factory/contrib/go.mongodb.org/mongo-driver/v1.Conn",
@@ -430,6 +437,8 @@ func TestGenerator_RenderClosingClients(t *testing.T) {
 			file: "client/cloud.google.com/go/bigtable/catalog_client.go"},
 		{name: "bigquery named", pkg: "bigquery", path: bigqueryPath, tp: "*bigquery.Client", inject: "index=0, name=history, plugins=[log]",
 			file: "client/cloud.google.com/go/bigquery/history_client.go"},
+		{name: "monitoring named", pkg: "monitoring", path: monitoringPath, tp: "*monitoring.MetricClient", inject: "index=0, name=queues, plugins=[log]",
+			file: "client/cloud.google.com/go/monitoring/apiv3/v2/queues_metricclient.go"},
 		{name: "gocql", pkg: "gocql", path: gocqlPath, tp: "*gocql.Session", inject: "index=0, name=store, plugins=[health]",
 			file: "client/github.com/gocql/gocql/store_session.go"},
 		{name: "gocql v2", pkg: "gocql", path: gocql2Path, tp: "*gocql.Session", inject: "index=0, name=ledger, plugins=[health]",

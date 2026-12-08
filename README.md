@@ -7,7 +7,7 @@
 <p align="center"><b>Enterprise Go services. Built fast.</b></p>
 
 <p align="center">
-Boot, config, logs, 58 factories, middleware, health and code generation in one framework. You write the business logic.
+Boot, config, logs, 59 factories, middleware, health and code generation in one framework. You write the business logic.
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@ Boot, config, logs, 58 factories, middleware, health and code generation in one 
 go get github.com/xgodev/boost
 ```
 
-| 58 | 46 | 113 | 221 |
+| 59 | 47 | 113 | 221 |
 |:---:|:---:|:---:|:---:|
 | factories | libraries | plugins | releases since 2024 |
 
@@ -739,7 +739,7 @@ srv.GET("/stock/:sku", Get)
 srv.Serve(ctx)
 ```
 
-**58** factories · **46** upstream libraries · **113** plugins
+**59** factories · **47** upstream libraries · **113** plugins
 
 ### Plugins
 
@@ -946,7 +946,7 @@ same or get better, never worse.
 
  require (
 -	github.com/xgodev/boost v1.1.1
-+	github.com/xgodev/boost v1.14.0
++	github.com/xgodev/boost v1.15.0
  )
 ```
 
@@ -957,12 +957,12 @@ ok  github.com/acme/shop/...
 
 1 line changed in go.mod, **0 lines changed in your code**.
 
-Releases: 2024-07 → `v1.1.0` → `v1.1.1` → **`v1.14.0`**
+Releases: 2024-07 → `v1.1.0` → `v1.1.1` → **`v1.15.0`**
 ([all releases](https://github.com/xgodev/boost/releases)).
 
 ## There's a factory for that.
 
-58 factories over the 46 libraries your services already run on. Each one
+59 factories over the 47 libraries your services already run on. Each one
 arrives configured, with plugins for traces, metrics and health checks, so your
 team writes the business logic, not the plumbing.
 
@@ -1003,7 +1003,7 @@ team writes the business logic, not the plumbing.
 | Oracle | `godror/v0` |
 | Cassandra | `gocql/v1 · v2` |
 | Elasticsearch | `go-elasticsearch/v8` · `v9` |
-| BigQuery · Bigtable · Firestore · API client | `cloud.google.com` |
+| BigQuery · Bigtable · Firestore · Cloud Monitoring · API client | `cloud.google.com` |
 | FTP | `ftp/v0` |
 | [Azure Blob Storage](https://github.com/Azure/azure-sdk-for-go) | `azure-sdk-for-go/v1` |
 

@@ -1,3 +1,4 @@
+| `*monitoring.MetricClient` (`cloud.google.com/go/monitoring/apiv3/v2`) | `factory/contrib/cloud.google.com/monitoring/v1` (root `boost.factory.gcp.monitoring`) | `log`, `datadog`, `prometheus` (gRPC client plugins) |
 # inject
 
 `inject` generates [fx](https://github.com/uber-go/fx) modules from comment
@@ -272,7 +273,7 @@ func newQuoteClient(ctx context.Context) (*resty.Client, error) {
 | `*kafka.Producer` (`github.com/confluentinc/confluent-kafka-go/v2/kafka`, needs cgo) | `factory/contrib/confluentinc/confluent-kafka-go/v2` | none |
 | `*sql.DB` (`database/sql`), with `drivers=[godror]` or `drivers=[pgx]` | `factory/contrib/godror/godror/v0` (root `boost.factory.godror`, needs cgo) or `factory/contrib/jackc/pgx/v5` (root `boost.factory.pgx`) | `health`, `otel`, `datadog` (`factory/core/database/sql/plugins`) |
 
-Redis, MongoDB, NATS, Pub/Sub, Bigtable, BigQuery, gocql, kafka and SQL clients hold connections, so their
+Redis, MongoDB, NATS, Pub/Sub, Bigtable, BigQuery, Cloud Monitoring, gocql, kafka and SQL clients hold connections, so their
 constructor also takes `fx.Lifecycle` and closes the client when the app stops (`*mongo.Conn`
 through `Conn.Close`, which disconnects its `*mongo.Client`):
 
@@ -515,12 +516,14 @@ See [`examples/simple`](./examples/simple),
 named `boost`): their tests run the generated application and fail when
 `gen/` is stale.
 [`examples/clients`](./examples/clients) injects a NATS conn, a Pub/Sub
-client, gocql v1 and v2 sessions, a Bigtable client and a BigQuery client
-(`history`); its test starts the app against an embedded NATS server, the
-Pub/Sub emulator, a fake Cassandra node, the in-process Bigtable emulator
-(`bttest`) and a fake BigQuery REST API (reached through
+client, gocql v1 and v2 sessions, a Bigtable client, a BigQuery client
+(`history`) and a Cloud Monitoring metric client (`queues`); its test starts
+the app against an embedded NATS server, the Pub/Sub emulator, a fake
+Cassandra node, the in-process Bigtable emulator (`bttest`), a fake BigQuery
+REST API (reached through
 `boost.factory.gcp.bigquery.clients.history.apiOptions.useEmulator` and
-`emulatorHost`), and checks the clients are closed when the app stops.
+`emulatorHost`) and a fake Cloud Monitoring gRPC API (through the same keys
+under `boost.factory.gcp.monitoring.clients.queues`), and checks the clients are closed when the app stops.
 
 ## Limitations
 
