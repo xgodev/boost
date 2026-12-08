@@ -28,6 +28,7 @@ import (
 	koanf "github.com/xgodev/boost/wrapper/config/contrib/knadh/koanf/v1"
 	"google.golang.org/api/option"
 	gtransport "google.golang.org/api/transport/grpc"
+	htransport "google.golang.org/api/transport/http"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/health"
@@ -246,4 +247,56 @@ func TestApplyAPIOptionsCredentialsFile(t *testing.T) {
 	})
 	require.NoError(t, callAPI(t, o, trust))
 	assert.Equal(t, []string{"Bearer token-from-key"}, api.last().Get("authorization"))
+}
+
+// TestApplyAPIOptionsProxyKeepsGRPCClient proves a proxy left in Options
+// does not break a gRPC client nor drop its credentials (#333: it became
+// option.WithHTTPClient, which the gRPC transport refuses).
+func TestApplyAPIOptionsProxyKeepsGRPCClient(t *testing.T) {
+	tokens := newTokenServer(t)
+	api, trust := tlsAPI(t)
+
+	o := optionsFromEnv(t, "proxygrpc", map[string]string{
+		"ENDPOINT":         api.addr,
+		"CREDENTIALS_JSON": serviceAccountJSON(t, tokens.url),
+		"SCOPES":           "https://www.googleapis.com/auth/pubsub",
+	})
+	o.Proxy = "http://127.0.0.1:1"
+	require.NoError(t, callAPI(t, o, trust))
+	assert.Equal(t, []string{"Bearer token-from-key"}, api.last().Get("authorization"))
+}
+
+// TestApplyAPIOptionsProxyKeepsHTTPCredentials proves a proxy left in
+// Options does not drop the credentials of an HTTP client such as
+// BigQuery's (#333: option.WithHTTPClient replaced every other option).
+func TestApplyAPIOptionsProxyKeepsHTTPCredentials(t *testing.T) {
+	tokens := newTokenServer(t)
+	var mu sync.Mutex
+	var auth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		auth = r.Header.Get("Authorization")
+		mu.Unlock()
+	}))
+	t.Cleanup(srv.Close)
+
+	o := optionsFromEnv(t, "proxyhttp", map[string]string{
+		"CREDENTIALS_JSON": serviceAccountJSON(t, tokens.url),
+		"SCOPES":           "https://www.googleapis.com/auth/bigquery",
+	})
+	o.Proxy = "http://127.0.0.1:1"
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	client, _, err := htransport.NewClient(ctx, ApplyAPIOptions(ctx, o)...)
+	require.NoError(t, err)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+	require.NoError(t, err)
+	resp, err := client.Do(req)
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Equal(t, "Bearer token-from-key", auth)
 }

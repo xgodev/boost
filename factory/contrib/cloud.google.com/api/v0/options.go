@@ -20,7 +20,10 @@ type Options struct {
 	// Deprecated: never applied to any client, and the timeout key is no
 	// longer registered. Bound each call with the ctx deadline instead.
 	Timeout time.Duration `config:"timeout"`
-	Proxy   string        `config:"proxy"`
+	// Deprecated: no longer applied, and the proxy key is no longer registered:
+	// as option.WithHTTPClient it broke the gRPC clients and dropped the
+	// credentials of the HTTP ones. Set HTTPS_PROXY in the environment.
+	Proxy string `config:"proxy"`
 	// Deprecated: never applied to any client, and the retry.* keys are no
 	// longer registered. The SDK clients keep their own per-method retries.
 	Retry struct {

@@ -19,12 +19,18 @@ turns them into the `option.ClientOption` the client is built with.
 | `apiOptions.emulatorHost` | emulator address; empty reads env `EMULATOR_HOST` | empty |
 | `apiOptions.userAgent` | goes in the `user-agent` of every call | empty |
 | `apiOptions.scopes` | comma-separated OAuth scopes the token is asked for | empty: the client's default scopes |
-| `apiOptions.proxy` | HTTP(S) proxy URL, passed as `option.WithHTTPClient`: the gRPC clients refuse to build with it and BigQuery loses its credentials ([#333](https://github.com/xgodev/boost/issues/333)) | empty |
 
 There is no `timeout` or `retry.*` key: they were registered and never
 applied, and were removed in [#331](https://github.com/xgodev/boost/issues/331).
 Bound a call with the deadline of its `ctx`; the SDK clients keep their own
 per-method retries.
+
+There is no `proxy` key either ([#333](https://github.com/xgodev/boost/issues/333)):
+it became `option.WithHTTPClient`, which the gRPC clients refuse and which
+drops the credentials of the HTTP client (BigQuery). To go through a proxy,
+set `HTTPS_PROXY` (and `NO_PROXY`) in the environment: the gRPC transport
+and the HTTP transport of `google.golang.org/api` both read it through
+`http.ProxyFromEnvironment` (DirectPath, on GCE only, dials without it).
 
 The gRPC dial keys live next to these, under `<root>.grpcOptions`
 ([`grpc/v1`](../../grpc/v1)).

@@ -12,5 +12,4 @@ func ConfigAdd(path string) {
 	config.Add(path+".emulatorHost", "", "emulator host address")
 	config.Add(path+".userAgent", "", "custom User-Agent header")
 	config.Add(path+".scopes", "", "comma-separated OAuth scopes")
-	config.Add(path+".proxy", "", "HTTP(S) proxy URL")
 }
