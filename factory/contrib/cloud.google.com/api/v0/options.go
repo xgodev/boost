@@ -12,14 +12,18 @@ type Options struct {
 		File string `config:"file"`
 		JSON string `config:"json"`
 	} `config:"credentials"`
-	Endpoint     string        `config:"endpoint"`
-	UseEmulator  bool          `config:"useEmulator"`
-	EmulatorHost string        `config:"emulatorHost"`
-	UserAgent    string        `config:"userAgent"`
-	Scopes       []string      `config:"scopes"`
-	Timeout      time.Duration `config:"timeout"`
-	Proxy        string        `config:"proxy"`
-	Retry        struct {
+	Endpoint     string   `config:"endpoint"`
+	UseEmulator  bool     `config:"useEmulator"`
+	EmulatorHost string   `config:"emulatorHost"`
+	UserAgent    string   `config:"userAgent"`
+	Scopes       []string `config:"scopes"`
+	// Deprecated: never applied to any client, and the timeout key is no
+	// longer registered. Bound each call with the ctx deadline instead.
+	Timeout time.Duration `config:"timeout"`
+	Proxy   string        `config:"proxy"`
+	// Deprecated: never applied to any client, and the retry.* keys are no
+	// longer registered. The SDK clients keep their own per-method retries.
+	Retry struct {
 		MaxAttempts    int           `config:"maxAttempts"`
 		InitialBackoff time.Duration `config:"initialBackoff"`
 		MaxBackoff     time.Duration `config:"maxBackoff"`
