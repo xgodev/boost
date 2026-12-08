@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"net/http"
-	"net/url"
 	"os"
 
 	"github.com/xgodev/boost/wrapper/log"
@@ -19,12 +17,6 @@ func ApplyAPIOptions(ctx context.Context, o *Options) []option.ClientOption {
 	logger := log.FromContext(ctx)
 
 	var opts []option.ClientOption
-	if o.Proxy != "" {
-		if u, err := url.Parse(o.Proxy); err == nil {
-			httpc := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(u)}}
-			opts = append(opts, option.WithHTTPClient(httpc))
-		}
-	}
 	// emulator
 	if o.UseEmulator {
 		logger.Debugf("using emulator at %s", o.EmulatorHost)

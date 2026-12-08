@@ -34,6 +34,5 @@ func TestConfigAddRegistersOnlyAppliedKeys(t *testing.T) {
 		"emulatorHost",
 		"userAgent",
 		"scopes",
-		"proxy",
 	}, keys)
 }
