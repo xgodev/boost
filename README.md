@@ -946,7 +946,7 @@ same or get better, never worse.
 
  require (
 -	github.com/xgodev/boost v1.1.1
-+	github.com/xgodev/boost v1.14.0
++	github.com/xgodev/boost v1.15.0
  )
 ```
 
@@ -957,7 +957,7 @@ ok  github.com/acme/shop/...
 
 1 line changed in go.mod, **0 lines changed in your code**.
 
-Releases: 2024-07 → `v1.1.0` → `v1.1.1` → **`v1.14.0`**
+Releases: 2024-07 → `v1.1.0` → `v1.1.1` → **`v1.15.0`**
 ([all releases](https://github.com/xgodev/boost/releases)).
 
 ## There's a factory for that.
