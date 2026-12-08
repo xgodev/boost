@@ -8,6 +8,7 @@ import (
 	gen_catalog_1d5c9555 "github.com/xgodev/boost/inject/examples/clients/gen/catalog"
 	client_bigquery_959e616e "github.com/xgodev/boost/inject/examples/clients/gen/client/cloud.google.com/go/bigquery"
 	client_bigtable_59a041ac "github.com/xgodev/boost/inject/examples/clients/gen/client/cloud.google.com/go/bigtable"
+	client_monitoring_781c391f "github.com/xgodev/boost/inject/examples/clients/gen/client/cloud.google.com/go/monitoring/apiv3/v2"
 	client_pubsub_3016e405 "github.com/xgodev/boost/inject/examples/clients/gen/client/cloud.google.com/go/pubsub/v2"
 	client_gocql_036b6c75 "github.com/xgodev/boost/inject/examples/clients/gen/client/github.com/apache/cassandra-gocql-driver/v2"
 	client_gocql_286a15a0 "github.com/xgodev/boost/inject/examples/clients/gen/client/github.com/gocql/gocql"
@@ -16,6 +17,7 @@ import (
 	gen_history_be9aaa2a "github.com/xgodev/boost/inject/examples/clients/gen/history"
 	gen_ledger_3f3a8f41 "github.com/xgodev/boost/inject/examples/clients/gen/ledger"
 	gen_orders_e11983dd "github.com/xgodev/boost/inject/examples/clients/gen/orders"
+	gen_queues_f1f11507 "github.com/xgodev/boost/inject/examples/clients/gen/queues"
 	gen_store_f477cd2d "github.com/xgodev/boost/inject/examples/clients/gen/store"
 )
 
@@ -27,9 +29,11 @@ func Module() fx.Option {
 		gen_history_be9aaa2a.NewReaderModule(),
 		gen_ledger_3f3a8f41.NewClusterModule(),
 		gen_orders_e11983dd.NewTopicsModule(),
+		gen_queues_f1f11507.NewMetricsModule(),
 		gen_store_f477cd2d.NewClusterModule(),
 		client_bigquery_959e616e.HistoryClientModule(),
 		client_bigtable_59a041ac.CatalogClientModule(),
+		client_monitoring_781c391f.QueuesMetricClientModule(),
 		client_pubsub_3016e405.OrdersClientModule(),
 		client_gocql_036b6c75.LedgerSessionModule(),
 		client_gocql_286a15a0.StoreSessionModule(),

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,7 @@ import (
 
 	"cloud.google.com/go/bigtable"
 	"cloud.google.com/go/bigtable/bttest"
+	"cloud.google.com/go/monitoring/apiv3/v2/monitoringpb"
 	"cloud.google.com/go/pubsub/pstest"
 	natsserver "github.com/nats-io/nats-server/v2/test"
 	"github.com/stretchr/testify/assert"
@@ -24,8 +26,10 @@ import (
 	"github.com/xgodev/boost/inject/examples/clients/history"
 	"github.com/xgodev/boost/inject/examples/clients/ledger"
 	"github.com/xgodev/boost/inject/examples/clients/orders"
+	"github.com/xgodev/boost/inject/examples/clients/queues"
 	"github.com/xgodev/boost/inject/examples/clients/store"
 	"go.uber.org/fx"
+	"google.golang.org/grpc"
 )
 
 // TestGeneratedModulesStartAndStopTheClients boots the app against an
@@ -54,6 +58,9 @@ func TestGeneratedModulesStartAndStopTheClients(t *testing.T) {
 	t.Setenv("BOOST_FACTORY_GCP_BIGQUERY_CLIENTS_HISTORY_API__OPTIONS_PROJECT__ID", "example")
 	t.Setenv("BOOST_FACTORY_GCP_BIGQUERY_CLIENTS_HISTORY_API__OPTIONS_USE__EMULATOR", "true")
 	t.Setenv("BOOST_FACTORY_GCP_BIGQUERY_CLIENTS_HISTORY_API__OPTIONS_EMULATOR__HOST", bq.URL+"/bigquery/v2/")
+	mon := startMonitoring(t)
+	t.Setenv("BOOST_FACTORY_GCP_MONITORING_CLIENTS_QUEUES_API__OPTIONS_USE__EMULATOR", "true")
+	t.Setenv("BOOST_FACTORY_GCP_MONITORING_CLIENTS_QUEUES_API__OPTIONS_EMULATOR__HOST", mon.addr)
 	boost.Start() // loads the config keys the generated modules registered
 
 	ctx := context.Background()
@@ -63,7 +70,8 @@ func TestGeneratedModulesStartAndStopTheClients(t *testing.T) {
 	var ledgerCluster *ledger.Cluster
 	var prices *catalog.Prices
 	var sales *history.Reader
-	app := fx.New(gen.Module(), fx.Populate(&publisher, &topics, &cluster, &ledgerCluster, &prices, &sales), fx.NopLogger)
+	var metrics *queues.Metrics
+	app := fx.New(gen.Module(), fx.Populate(&publisher, &topics, &cluster, &ledgerCluster, &prices, &sales, &metrics), fx.NopLogger)
 	require.NoError(t, app.Err())
 	require.NoError(t, app.Start(ctx))
 
@@ -82,6 +90,11 @@ func TestGeneratedModulesStartAndStopTheClients(t *testing.T) {
 	name, err := sales.Name(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, "Sales history", name)
+	backlog, err := metrics.Backlog(ctx, "example", "orders")
+	require.NoError(t, err)
+	assert.Equal(t, int64(7), backlog)
+	assert.Equal(t, "projects/example", mon.name, "the request names the project read")
+	assert.Contains(t, mon.filter, queues.BacklogMetric)
 
 	require.NoError(t, app.Stop(ctx))
 
@@ -91,6 +104,8 @@ func TestGeneratedModulesStartAndStopTheClients(t *testing.T) {
 	assert.True(t, ledgerCluster.Closed(), "the gocql v2 session is closed on stop")
 	_, err = prices.Get(ctx, "sku-1")
 	assert.Error(t, err, "the Bigtable client is closed on stop")
+	_, err = metrics.Backlog(ctx, "example", "orders")
+	assert.Error(t, err, "the Cloud Monitoring client is closed on stop")
 }
 
 // startBigtable starts the in-process Bigtable emulator (bttest), points the
@@ -169,4 +184,32 @@ func TestGeneratedCodeIsUpToDate(t *testing.T) {
 		delete(onDisk, name)
 	}
 	assert.Empty(t, onDisk, "files not produced by the generator: %s", hint)
+}
+
+// fakeMonitoring is a Cloud Monitoring metric service that answers every
+// ListTimeSeries with one point of value 7 and keeps what it was asked.
+type fakeMonitoring struct {
+	monitoringpb.UnimplementedMetricServiceServer
+	addr         string
+	name, filter string
+}
+
+func (f *fakeMonitoring) ListTimeSeries(_ context.Context, req *monitoringpb.ListTimeSeriesRequest) (*monitoringpb.ListTimeSeriesResponse, error) {
+	f.name, f.filter = req.GetName(), req.GetFilter()
+	return &monitoringpb.ListTimeSeriesResponse{TimeSeries: []*monitoringpb.TimeSeries{{
+		Points: []*monitoringpb.Point{{Value: &monitoringpb.TypedValue{Value: &monitoringpb.TypedValue_Int64Value{Int64Value: 7}}}},
+	}}}, nil
+}
+
+// startMonitoring starts the fake Cloud Monitoring gRPC API on a local port.
+func startMonitoring(t *testing.T) *fakeMonitoring {
+	t.Helper()
+	lis, err := net.Listen("tcp", "localhost:0")
+	require.NoError(t, err)
+	srv := grpc.NewServer()
+	fake := &fakeMonitoring{addr: lis.Addr().String()}
+	monitoringpb.RegisterMetricServiceServer(srv, fake)
+	go func() { _ = srv.Serve(lis) }()
+	t.Cleanup(srv.Stop)
+	return fake
 }
