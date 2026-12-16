@@ -125,6 +125,11 @@ func (p *client) send(ctx context.Context, events []*v2.Event) ([]publisher.Publ
 				r := topic.Publish(pubCtx, msg)
 				if _, err := r.Get(pubCtx); err != nil {
 					log.Error(err)
+					// A failed publish pauses its ordering key; resume it so the
+					// retry and the key's next publishes are not rejected.
+					if msg.OrderingKey != "" {
+						topic.ResumePublish(msg.OrderingKey)
+					}
 					return attempt < 5, errors.NewInternal(err, "Pub/Sub publish failed")
 				}
 				logger.Infof("message published")
@@ -160,6 +165,7 @@ func (p *client) getTopic(subject string) *pubsub.Topic {
 	}
 	t := p.client.Topic(subject)
 	t.PublishSettings = p.options.Settings
+	t.EnableMessageOrdering = p.options.OrderingKey
 	p.topics[subject] = t
 	return t
 }

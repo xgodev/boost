@@ -1,4 +1,3 @@
-| `*monitoring.MetricClient` (`cloud.google.com/go/monitoring/apiv3/v2`) | `factory/contrib/cloud.google.com/monitoring/v1` (root `boost.factory.gcp.monitoring`) | `log`, `datadog`, `prometheus` (gRPC client plugins) |
 # inject
 
 `inject` generates [fx](https://github.com/uber-go/fx) modules from comment
@@ -267,6 +266,7 @@ func newQuoteClient(ctx context.Context) (*resty.Client, error) {
 | `*pubsub.Client` (`cloud.google.com/go/pubsub/v2`) | `factory/contrib/cloud.google.com/pubsub/v2` | `log`, `datadog`, `prometheus` (gRPC client plugins) |
 | `*bigtable.Client` (`cloud.google.com/go/bigtable`) | `factory/contrib/cloud.google.com/bigtable/v1` (root `boost.factory.bigtable`) | `log`, `datadog`, `prometheus` (gRPC client plugins) |
 | `*bigquery.Client` (`cloud.google.com/go/bigquery`) | `factory/contrib/cloud.google.com/bigquery/v1` (root `boost.factory.gcp.bigquery`) | `log`, `datadog`, `prometheus` (gRPC client plugins) |
+| `*monitoring.MetricClient` (`cloud.google.com/go/monitoring/apiv3/v2`) | `factory/contrib/cloud.google.com/monitoring/v1` (root `boost.factory.gcp.monitoring`) | `log`, `datadog`, `prometheus` (gRPC client plugins) |
 | `*gocql.Session` (`github.com/gocql/gocql`) | `factory/contrib/gocql/gocql/v1` | `health` |
 | `*gocql.Session` (`github.com/apache/cassandra-gocql-driver/v2`) | `factory/contrib/apache/cassandra-gocql-driver/v2` | `health` |
 | `*sns.Client`, `*sqs.Client`, `*kinesis.Client` (`github.com/aws/aws-sdk-go-v2/service/...`) | `factory/contrib/aws/aws-sdk-go-v2/v1/client/<service>` (root `boost.factory.aws`) | `datadog` |

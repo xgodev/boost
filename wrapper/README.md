@@ -87,6 +87,15 @@ other write error fails every event of the call. fx:
 `fx/modules/wrapper/publisher/driver/contrib/segmentio/kafka-go/v0`, switched by
 `boost.wrapper.publisher.driver.kafkago.enabled`.
 
+The Pub/Sub drivers (`driver/contrib/cloud.google.com/pubsub/{v1,v2}`) publish
+each event to the topic of its subject, with up to 5 attempts. With
+`boost.wrapper.publisher.driver.pubsub.orderingKey` on, the topic has message
+ordering enabled and each message's ordering key is the `key` extension, else
+the event ID. The Pub/Sub client pauses an ordering key when a publish fails;
+the driver resumes it (`ResumePublish`) after each failed attempt, so the
+retry and the key's next publishes go through instead of failing with
+`ErrPublishingPaused`.
+
 The AWS drivers (`driver/contrib/aws/{sns,sqs,kinesis}/v1`, on the clients of
 `factory/contrib/aws/aws-sdk-go-v2/v1/client/...`) send the event subject as
 the destination: the SNS topic ARN, the SQS queue name (URL resolved and
