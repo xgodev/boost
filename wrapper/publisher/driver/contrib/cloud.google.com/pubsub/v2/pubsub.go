@@ -85,6 +85,11 @@ func (p *client) send(ctx context.Context, events []*v2.Event) ([]publisher.Publ
 				logger.Tracef("publishing to topic %s, attempt %d", ev.Subject(), attempt)
 				r := topic.Publish(pubCtx, msg)
 				if _, err := r.Get(pubCtx); err != nil {
+					// A failed publish pauses its ordering key; resume it so the
+					// retry and the key's next publishes are not rejected.
+					if msg.OrderingKey != "" {
+						topic.ResumePublish(msg.OrderingKey)
+					}
 					return attempt < 5, errors.NewInternal(err, "Pub/Sub publish failed")
 				}
 				logger.Infof("message published")
