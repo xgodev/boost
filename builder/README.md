@@ -522,7 +522,8 @@ handler's package (`CreateOrder`), of a package the file imports
 the property, `omitempty`/`omitzero` make it optional and `-` leaves it out,
 `,string` makes it a string, unexported fields are skipped and embedded
 structs are promoted. `time.Time` is a `date-time` string, `[]byte` a
-`byte` string, slices are arrays, maps are objects with
+`byte` string, `json.RawMessage` any value (`{}`, also on Go 1.27+, where it
+is an alias of `jsontext.Value`), slices are arrays, maps are objects with
 `additionalProperties`, and every named struct goes to
 `components/schemas` and is referenced from there.
 

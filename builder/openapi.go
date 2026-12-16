@@ -391,7 +391,9 @@ func special(named *types.Named) *schema {
 		return &schema{Type: "string", Format: "date-time"}
 	case "time.Duration":
 		return &schema{Type: "integer", Format: "int64"}
-	case "encoding/json.RawMessage":
+	// With GOEXPERIMENT=jsonv2 (on by default since Go 1.27) json.RawMessage
+	// is an alias of jsontext.Value.
+	case "encoding/json.RawMessage", "encoding/json/jsontext.Value":
 		return &schema{}
 	case "encoding/json.Number":
 		return &schema{Type: "number"}
