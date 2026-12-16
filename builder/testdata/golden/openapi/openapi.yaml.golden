@@ -209,9 +209,7 @@ components:
           format: date-time
         customer:
           $ref: '#/components/schemas/Customer'
-        extra:
-          type: string
-          format: byte
+        extra: {}
         id:
           type: string
         items:
