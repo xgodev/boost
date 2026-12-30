@@ -4,7 +4,7 @@ go 1.26.5
 
 require (
 	github.com/go-resty/resty/v2 v2.17.2
-	github.com/labstack/echo/v4 v4.16.0
+	github.com/labstack/echo/v4 v4.16.3
 	github.com/stretchr/testify v1.12.1
 	github.com/xgodev/boost v0.0.0
 	go.uber.org/fx v1.24.0
